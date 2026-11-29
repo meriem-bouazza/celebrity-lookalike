@@ -1,4 +1,5 @@
 import csv
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -10,6 +11,8 @@ from whoisit.data import big_gallery
 from whoisit.data.preprocess import META_COLUMNS
 
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "app"))
+import app  # noqa: E402
 
 
 def make_aligned(folder, counts):
@@ -37,19 +40,27 @@ def setup(tmp_path):
     make_aligned(tmp_path / "lfw", {"Bill_Gates": 7, "George_W_Bush": 6, "Only_One": 1, "Ann_Lee": 3})
     make_aligned(tmp_path / "celeb", {"Bill_Gates": 5, "Tom_Hardy": 4, "Zoe_Saldana": 6})
     make_report(tmp_path / "overlap_lfw.txt", ["George_W_Bush"])
-    make_report(tmp_path / "overlap_celeb.txt", ["Tom_Hardy", "Not_In_Any_Folder"])
+    # Windows line ends, like the real file
+    (tmp_path / "exclude.txt").write_bytes(b"# comment\r\nTom_Hardy\r\nNot_In_Any_Folder\r\n")
     return tmp_path
 
 
 def run_main(tmp_path):
     big_gallery.main(["--lfw-dir", str(tmp_path / "lfw"), "--celeb-dir", str(tmp_path / "celeb"),
-                      "--overlap", str(tmp_path / "overlap_lfw.txt"), str(tmp_path / "overlap_celeb.txt"),
+                      "--overlap", str(tmp_path / "overlap_lfw.txt"), "--exclude", str(tmp_path / "exclude.txt"),
                       "--out-dir", str(tmp_path / "big")])
 
 
 def read_rows(path):
     with open(path, newline="", encoding="utf-8") as file:
         return list(csv.DictReader(file))
+
+
+def fake_embed(model, faces, device):
+    # one number per photo from its colour, enough to check the rows reach the gallery
+    x = np.zeros((len(faces), 512))
+    x[:, 0], x[:, 1] = 1.0, faces[:, 0, 0, 0] / 255
+    return x / np.linalg.norm(x, axis=1, keepdims=True)
 
 
 def test_every_person_once_and_excluded_left_out(setup, capsys):
@@ -60,7 +71,7 @@ def test_every_person_once_and_excluded_left_out(setup, capsys):
     assert sources == {"Bill_Gates": "celeb", "Zoe_Saldana": "celeb", "Ann_Lee": "lfw"}
     out = capsys.readouterr().out
     assert "in both, celebrity version used: 1 people" in out
-    assert "left out as likely CelebA training people: 2 people (3 names in" in out
+    assert "left out as likely CelebA training people: celeb 1, lfw 1 people (3 names in" in out
     assert "celeb: 2 people, 10 photos" in out
     assert "lfw: 1 people, 3 photos" in out
     assert "total: 3 people, 13 photos" in out
@@ -79,20 +90,25 @@ def test_same_photos_as_the_gallery_and_files_copied(setup):
     assert not (setup / "big" / "images" / "George_W_Bush").exists()
 
 
-def test_gallery_can_be_built_from_the_big_folder(setup, monkeypatch):
+def test_gallery_and_app_work_with_the_big_folder(setup, monkeypatch):
     run_main(setup)
-
-    def fake_embed(model, faces, device):
-        # one number per photo from its colour, enough to check the rows reach the gallery
-        x = np.zeros((len(faces), 512))
-        x[:, 0], x[:, 1] = 1.0, faces[:, 0, 0, 0] / 255
-        return x / np.linalg.norm(x, axis=1, keepdims=True)
-
-    monkeypatch.setitem(gallery.MODELS, "pretrained", (lambda device: None, fake_embed))
+    monkeypatch.setitem(gallery.MODELS, "pretrained", (lambda device: None, fake_embed))  # app.MODELS is the same dict
     stats = gallery.build_gallery(setup / "big", setup / "gallery" / "big" / "pretrained.npz")
     assert (stats["people"], stats["photos"]) == (3, 13)
-    data = np.load(setup / "gallery" / "big" / "pretrained.npz")
-    assert set(data["identities"]) == {"Bill_Gates", "Zoe_Saldana", "Ann_Lee"}
+
+    # the app finds the photos of the gallery in the big aligned folder
+    monkeypatch.setattr(app, "aligned_face", lambda photo, device: np.zeros((112, 112, 3), dtype=np.uint8))
+    match = app.make_match(gallery_dir=setup / "gallery" / "big", aligned_dir=setup / "big")
+    results = match("photo.jpg")
+    assert len(results) == 3
+    assert {label.split(" (")[0] for _, label in results} == {"Bill Gates", "Zoe Saldana", "Ann Lee"}
+    assert all(image.shape == (112, 112, 3) for image, _ in results)
+
+
+def test_default_folders_are_the_ones_the_app_reads():
+    args = app.parse_args([])
+    assert args.big_aligned_dir == big_gallery.OUT_DIR
+    assert args.big_gallery_dir == big_gallery.GALLERY_DIR
 
 
 def test_full_out_dir_gives_an_error(setup):
@@ -114,8 +130,14 @@ def test_report_without_header_gives_an_error(setup):
         run_main(setup)
 
 
-def test_real_overlap_reports_give_the_known_names():
-    lfw = big_gallery.overlap_names(REPO / "results" / "overlap_lfw_celeba.txt")
-    celeb = big_gallery.overlap_names(REPO / "results" / "overlap_celeb_celeba.txt")
+def test_name_twice_in_exclude_gives_an_error(setup):
+    (setup / "exclude.txt").write_text("Tom_Hardy\nTom_Hardy\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="twice: Tom_Hardy"):
+        run_main(setup)
+
+
+def test_real_lists_give_the_known_names():
+    lfw = big_gallery.overlap_names(REPO / big_gallery.OVERLAP)
+    celeb = big_gallery.exclude_names(REPO / big_gallery.EXCLUDE)
     assert len(lfw) == 6 and "Conan_OBrien" in lfw
     assert len(celeb) == 20 and "Tom_Hardy" in celeb
