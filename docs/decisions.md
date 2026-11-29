@@ -465,3 +465,20 @@ Template:
   - One seed per setting. The choice between settings this close is mostly chance.
   - The first tuning runs were very slow because PyTorch started 96 CPU threads on a busy server. With `OMP_NUM_THREADS=8` one epoch takes the usual 4 s again. This does not change the results.
 - Who: Meriem
+## 2026-11-29: License of the ready-made face model
+
+- Decision: We keep the ready-made model (facenet-pytorch, `InceptionResnetV1(pretrained="vggface2")` and MTCNN) for the local demo at the KI-Con. In the paper it appears only as a comparison number, with credit to facenet-pytorch, David Sandberg's facenet and the VGGFace2 paper. We do not put its weights in Git and do not offer it as a download or online service.
+- Why:
+  - Code: facenet-pytorch 2.6.0 is MIT (Copyright 2019 Timothy Esler, `LICENSE.md` in the installed package). The weights were ported from David Sandberg's TensorFlow facenet (https://github.com/davidsandberg/facenet), also MIT (Copyright 2016 David Sandberg). Model name 20180402-114759, LFW accuracy 99.65 %.
+  - Weights: they are downloaded from the facenet-pytorch GitHub release v2.2.9 (`20180402-114759-vggface2.pt`). Neither repo gives the weights their own license. Sandberg's README only asks: "please do not forget to give proper credit to those providing the training dataset".
+  - Training data: VGGFace2 (Cao et al., FG 2018). The Oxford page (https://www.robots.ox.ac.uk/~vgg/data/vgg_face2/) now says "The download links for the VGGFace2 dataset are no longer available from this website." The old terms page is gone. The photos come from Google Image Search, so the photographers and the people in them never agreed. We treat the license as unclear, like LFW and Pins.
+  - A non-commercial university demo that runs locally and a comparison number in a paper are the usual research use. Both are low risk.
+- Numbers: Top 1 inside the celebrity gallery: ready-made model 94.8 %, our model 57.0 % (entry 2026-11-17).
+- Alternatives:
+  - Only our own model in the demo: clear license, but much weaker look-alikes.
+  - A model with a clear license (for example trained on a dataset with consent): we found none that is as easy to use, and it would mean new work right before the KI-Con.
+- Risks:
+  - The weights have no written license. If someone asks, we can only point to MIT for the code and to research use.
+  - VGGFace2 was withdrawn. If the KI-Con or the professor do not want withdrawn data, we switch the demo to our own model (`data/gallery/ours.npz`, one click in the app).
+  - No commercial use and no online service with this model.
+- Who: Melina
