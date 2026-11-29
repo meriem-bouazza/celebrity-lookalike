@@ -14,18 +14,26 @@ import app  # noqa: E402
 from whoisit.gallery import embed_pretrained, load_pretrained  # noqa: E402
 
 
-@pytest.fixture
-def match(tmp_path, monkeypatch):
+def write_gallery(folder):
     # 4 gallery photos of 3 people; embeddings only need norm 1
     rng = np.random.default_rng(0)
     paths = [f"images/p{i}.jpg" for i in range(4)]
     for path in paths:
-        (tmp_path / path).parent.mkdir(exist_ok=True)
-        cv2.imwrite(str(tmp_path / path), rng.integers(0, 256, (112, 112, 3), dtype=np.uint8))
+        (folder / path).parent.mkdir(parents=True, exist_ok=True)
+        cv2.imwrite(str(folder / path), rng.integers(0, 256, (112, 112, 3), dtype=np.uint8))
     embeddings = rng.normal(size=(4, 512))
-    np.savez(tmp_path / "pretrained.npz", embeddings=embeddings / np.linalg.norm(embeddings, axis=1, keepdims=True),
+    np.savez(folder / "pretrained.npz", embeddings=embeddings / np.linalg.norm(embeddings, axis=1, keepdims=True),
              identities=np.array(["Ann_A", "Ann_A", "Bob_B", "Cy_C"]), image_paths=np.array(paths))
+
+
+@pytest.fixture
+def fake_model(monkeypatch):
     monkeypatch.setitem(app.MODELS, "pretrained", (lambda device: load_pretrained(device, None), embed_pretrained))
+
+
+@pytest.fixture
+def match(tmp_path, fake_model):
+    write_gallery(tmp_path)
     return app.make_match(gallery_dir=tmp_path, aligned_dir=tmp_path)
 
 
@@ -42,6 +50,32 @@ def test_gallery_and_aligned_dir_default_to_lfw():
     assert (args.gallery_dir, args.aligned_dir) == (Path("data/gallery"), Path("data/aligned/lfw"))
     args = app.parse_args(["--gallery-dir", "data/gallery/celeb", "--aligned-dir", "data/aligned/celeb"])
     assert (args.gallery_dir, args.aligned_dir) == (Path("data/gallery/celeb"), Path("data/aligned/celeb"))
+
+
+def test_big_gallery_defaults():
+    args = app.parse_args([])
+    assert (args.big_gallery_dir, args.big_aligned_dir) == (Path("data/gallery/big"), Path("data/aligned/big"))
+
+
+def test_two_rows_with_big_gallery(tmp_path, fake_model, lfw_people):
+    celeb, big = tmp_path / "celeb", tmp_path / "big"
+    write_gallery(celeb)
+    write_gallery(big)
+    args = app.parse_args(["--gallery-dir", str(celeb), "--aligned-dir", str(celeb),
+                           "--big-gallery-dir", str(big), "--big-aligned-dir", str(big)])
+    rows = app.make_rows(args)
+    assert list(rows) == ["pretrained"]
+    assert [label for label, _ in rows["pretrained"]] == ["Most similar faces", "Your celebrity twin"]
+    photo = str(next(iter(lfw_people.values()))[0])
+    assert [len(match(photo)) for _, match in rows["pretrained"]] == [3, 1]
+
+
+def test_one_row_without_big_gallery(tmp_path, fake_model):
+    write_gallery(tmp_path)
+    args = app.parse_args(["--gallery-dir", str(tmp_path), "--aligned-dir", str(tmp_path),
+                           "--big-gallery-dir", str(tmp_path / "missing")])
+    rows = app.make_rows(args)
+    assert [label for label, _ in rows["pretrained"]] == ["Your Top 3 Look-Alikes"]
 
 
 def test_main_stops_when_gallery_folder_has_no_gallery(tmp_path, monkeypatch):

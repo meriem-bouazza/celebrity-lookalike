@@ -103,6 +103,12 @@ python -m whoisit.gallery --model ours --aligned-dir data/aligned/celeb --out da
 python app/app.py --gallery-dir data/gallery/celeb --aligned-dir data/aligned/celeb
 ```
 
+5. Two results: if the big gallery exists in `data/gallery/big/` (photos in `data/aligned/big/`, see #83), the demo shows two rows: "Most similar faces" (top 3 from the big gallery) and "Your celebrity twin" (top 1 from `--gallery-dir`). Other folders: `--big-gallery-dir` and `--big-aligned-dir`. Without the big gallery the demo shows one row with the top 3, like before.
+
+```
+python app/app.py --gallery-dir data/gallery/celeb --aligned-dir data/aligned/celeb --big-gallery-dir data/gallery/big --big-aligned-dir data/aligned/big
+```
+
 Add `--device cuda` to use the GPU. The split by person is made with `python -m whoisit.data.splits`.
 
 ## Status
