@@ -465,6 +465,7 @@ Template:
   - One seed per setting. The choice between settings this close is mostly chance.
   - The first tuning runs were very slow because PyTorch started 96 CPU threads on a busy server. With `OMP_NUM_THREADS=8` one epoch takes the usual 4 s again. This does not change the results.
 - Who: Meriem
+
 ## 2026-11-29: License of the ready-made face model
 
 - Decision: We keep the ready-made model (facenet-pytorch, `InceptionResnetV1(pretrained="vggface2")` and MTCNN) for the local demo at the KI-Con. In the paper it appears only as a comparison number, with credit to facenet-pytorch, David Sandberg's facenet and the VGGFace2 paper. We do not put its weights in Git and do not offer it as a download or online service.
@@ -482,3 +483,21 @@ Template:
   - VGGFace2 was withdrawn. If the KI-Con or the professor do not want withdrawn data, we switch the demo to our own model (`data/gallery/ours.npz`, one click in the app).
   - No commercial use and no online service with this model.
 - Who: Melina
+
+## 2026-11-29: Big gallery for the most similar faces
+
+- Decision: The demo gets a second, big gallery with 1747 people: all LFW people with at least 2 photos plus the 119 people of the celebrity gallery, up to 5 photos each. The demo shows the top 3 from the big gallery ("Most similar faces") and the most similar person from the 119 well-known people ("Your celebrity twin").
+- Why: With only 119 people the look-alikes were weak for most visitors, because often nobody in the gallery really looks like them. A big gallery has more faces to choose from, even if many names are less known.
+- Numbers (`python -m whoisit.data.big_gallery`, then `python -m whoisit.gallery` for both models):
+  - 48 people are in both sources, we take the celebrity version.
+  - 7 LFW people are left out as likely CelebA training people (`results/overlap_lfw_celeba.txt` and `configs/celeb_gallery_exclude.txt`).
+  - celebrity gallery: 119 people, 595 photos; LFW: 1628 people, 5048 photos; total 1747 people, 5643 photos.
+  - Top 1 inside the gallery: ready-made model 95.5 %, our model 54.2 % (celebrity gallery: 94.8 % and 57.0 %). So both models find the same person about as well in a gallery that is 15 times bigger.
+  - First test in the demo (a few of our own photos): the top 3 from the big gallery look more similar than before, and often well-known people come up.
+- Alternatives: Only the celebrity gallery (look-alikes too weak). Only the big gallery (most names are unknown).
+- Risks:
+  - Many LFW people are not well known today, so the top row can show unknown names.
+  - The overlap check finds only about 58 % of people again, so some CelebA training people may still be in the gallery. This only matters for our model.
+  - The LFW photos are about 20 years old.
+  - The demo shows the aligned 112 x 112 crops, so the look-alikes look pixelated. We fix this in "Show the original photos in the demo".
+- Who: Meriem
