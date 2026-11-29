@@ -2,8 +2,10 @@
 
 The line is the mean of the seeds, the band goes from the lowest to the highest seed.
 The baseline without training is a dashed horizontal line.
+With --tuned a third line shows ArcFace with its own settings from a second table (#68).
 
 Example: python -m whoisit.plot
+Example: python -m whoisit.plot --split test --tuned results/tables/summary_arcface_own.csv
 """
 import argparse
 import csv
@@ -20,6 +22,8 @@ BASELINE_FILE = Path("results/baseline_imagenet.txt")
 OUT_DIR = Path("results/figures")
 # fixed color per loss, so a loss keeps its color when the other one is missing
 LOSSES = {"ce": ("Cross-entropy", "#2a78d6"), "arcface": ("ArcFace", "#eb6834")}
+# the setting chosen in docs/decisions.md ("2026-11-25: Chosen ArcFace setting"); square markers, so it is not color alone
+TUNED = ("ArcFace, own settings (10 epochs, margin 0.5)", "#00b894")
 METRICS = {"top1": "Top 1", "top5": "Top 5"}
 GRAY, TEXT, MUTED = "#8a8985", "#0b0b0b", "#52514e"
 
@@ -27,6 +31,7 @@ GRAY, TEXT, MUTED = "#8a8985", "#0b0b0b", "#52514e"
 def parse_args(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--summary", type=Path, default=SUMMARY_FILE)
+    parser.add_argument("--tuned", type=Path, help="second table (summarize.py) with ArcFace with its own settings")
     parser.add_argument("--baseline", type=Path, default=BASELINE_FILE)
     parser.add_argument("--split", default="val", help="val or test, the rows of summary.csv to plot")
     parser.add_argument("--out", type=Path, help="default: results/figures/results_<split>.png")
@@ -47,18 +52,20 @@ def load_baseline(path):
     return {f"top{k}": float(re.search(rf"top {k}: ([\d.]+)%", text).group(1)) for k in (1, 5)}
 
 
-def plot(rows, baseline, split, out):
-    fig, axes = plt.subplots(1, 2, figsize=(9, 4), sharey=True)
-    ns = sorted({int(row["n"]) for row in rows})
+def plot(rows, baseline, split, out, tuned_rows=()):
+    fig, axes = plt.subplots(1, 2, figsize=(9, 5), sharey=True)
+    ns = sorted({int(row["n"]) for row in [*rows, *tuned_rows]})
+    lines = [(rows, loss, label, color, "o") for loss, (label, color) in LOSSES.items()]
+    lines.append((tuned_rows, "arcface", *TUNED, "s"))
     for ax, (metric, title) in zip(axes, METRICS.items()):
-        for loss, (label, color) in LOSSES.items():
+        for line_rows, loss, label, color, marker in lines:
             points = sorted((int(r["n"]), float(r[f"{metric}_mean"]), float(r[f"{metric}_min"]),
-                             float(r[f"{metric}_max"])) for r in rows if r["loss"] == loss)
+                             float(r[f"{metric}_max"])) for r in line_rows if r["loss"] == loss)
             if not points:
                 continue
             n, mean, low, high = zip(*points)
             ax.fill_between(n, low, high, color=color, alpha=0.2, linewidth=0)
-            ax.plot(n, mean, color=color, linewidth=2, marker="o", markersize=6, label=label)
+            ax.plot(n, mean, color=color, linewidth=2, marker=marker, markersize=6, label=label)
         if baseline:
             ax.axhline(baseline[metric], color=GRAY, linewidth=1.5, linestyle="--",
                        label="No training (ImageNet, test people)")
@@ -74,9 +81,10 @@ def plot(rows, baseline, split, out):
         for side in ("top", "right"):
             ax.spines[side].set_visible(False)
     axes[0].set_ylabel(f"Accuracy on {'validation' if split == 'val' else 'test'} people (%)", color=MUTED)
-    # legend in both panels, so each panel can be read alone (e.g. on the poster)
+    # legend in both panels, so each panel can be read alone (e.g. on the poster);
+    # below the panel, because with three lines it covers the lines at the top
     for ax in axes:
-        ax.legend(loc="upper left", frameon=False, fontsize=9)
+        ax.legend(loc="upper left", bbox_to_anchor=(0, -0.2), frameon=False, fontsize=9)
     fig.text(0.01, 0.01, "Line: mean of the seeds. Band: lowest to highest seed.", fontsize=8, color=MUTED)
     fig.tight_layout(rect=(0, 0.04, 1, 1))
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -89,10 +97,11 @@ def main(argv=None):
     out = args.out or OUT_DIR / f"results_{args.split}.png"
     try:
         rows = load_summary(args.summary, args.split)
+        tuned_rows = load_summary(args.tuned, args.split) if args.tuned else ()
     except ValueError as error:
         raise SystemExit(f"error: {error}")
     baseline = load_baseline(args.baseline) if args.baseline.exists() else None
-    plot(rows, baseline, args.split, out)
+    plot(rows, baseline, args.split, out, tuned_rows)
     print("saved", out)
 
 
