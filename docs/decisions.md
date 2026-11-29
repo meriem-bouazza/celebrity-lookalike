@@ -484,6 +484,23 @@ Template:
   - No commercial use and no online service with this model.
 - Who: Melina
 
+## 2026-11-29: Big gallery for the most similar faces
+
+- Decision: The demo gets a second, big gallery with 1747 people: all LFW people with at least 2 photos plus the 119 people of the celebrity gallery, up to 5 photos each. The demo shows the top 3 from the big gallery ("Most similar faces") and the most similar person from the 119 well-known people ("Your celebrity twin").
+- Why: With only 119 people the look-alikes were weak for most visitors, because often nobody in the gallery really looks like them. A big gallery has more faces to choose from, even if many names are less known.
+- Numbers (`python -m whoisit.data.big_gallery`, then `python -m whoisit.gallery` for both models):
+  - 48 people are in both sources, we take the celebrity version.
+  - 7 LFW people are left out as likely CelebA training people (`results/overlap_lfw_celeba.txt` and `configs/celeb_gallery_exclude.txt`).
+  - celebrity gallery: 119 people, 595 photos; LFW: 1628 people, 5048 photos; total 1747 people, 5643 photos.
+  - Top 1 inside the gallery: ready-made model 95.5 %, our model 54.2 % (celebrity gallery: 94.8 % and 57.0 %). So both models find the same person about as well in a gallery that is 15 times bigger.
+  - First test in the demo (a few of our own photos): the top 3 from the big gallery look more similar than before, and often well-known people come up.
+- Alternatives: Only the celebrity gallery (look-alikes too weak). Only the big gallery (most names are unknown).
+- Risks:
+  - Many LFW people are not well known today, so the top row can show unknown names.
+  - The overlap check finds only about 58 % of people again, so some CelebA training people may still be in the gallery. This only matters for our model.
+  - The LFW photos are about 20 years old.
+  - The demo shows the aligned 112 x 112 crops, so the look-alikes look pixelated. We fix this in "Show the original photos in the demo".
+- Who: Meriem
 ## 2026-11-29: Test numbers for ArcFace with its own settings
 
 - Decision: The chosen setting (10 epochs, margin 0.5) was evaluated once on the test people, like in "Final numbers on the test people". This is our second result. After this we do not change the training anymore.
