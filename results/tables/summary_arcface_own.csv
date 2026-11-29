@@ -1,0 +1,5 @@
+split,loss,n,seeds,top1_mean,top1_min,top1_max,top5_mean,top5_min,top5_max
+val,arcface,2,3,17.78,17.58,18.02,31.93,31.11,32.60
+val,arcface,5,3,29.31,28.85,29.69,48.05,46.59,48.84
+val,arcface,10,3,52.17,51.26,53.29,71.59,70.83,72.81
+val,arcface,20,3,72.33,72.03,72.83,86.64,86.53,86.73
