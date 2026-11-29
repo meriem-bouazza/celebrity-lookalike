@@ -524,3 +524,14 @@ Template:
   - The setting was chosen with N = 2 and N = 20 and only one seed.
   - This is the second time we look at the test people, for a different setting. The first result (same settings for both losses) stays the main comparison in the paper.
 - Who: Meriem, Melina
+
+## 2026-11-29: Original photos in the demo
+
+- Decision: The demo shows the original photos of the look-alikes, not the aligned 112 x 112 crops. The matching still uses the crops, so names, scores and order do not change.
+- Why: The crops are small and looked pixelated in the browser.
+- Numbers: On the laptop the app finds all originals: 5643 of 5643 for the big gallery and 1184 of 1184 for the celebrity gallery. If an original is missing, the app shows the crop.
+- Alternatives: Bigger crops (would need new alignment and new galleries).
+- Risks:
+  - The app must be started from the repo folder, otherwise it finds no originals and shows the crops.
+  - The original photos follow the same license rules as before: only in the local demo, never on the poster or in the paper.
+- Who: Meriem

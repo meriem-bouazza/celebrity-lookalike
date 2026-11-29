@@ -12,6 +12,8 @@ Usage (the gallery must exist, see README "Run"):
 If data/gallery/big/pretrained.npz exists (#83), the demo shows two rows: the most similar faces from the big
 gallery and the celebrity twin from --gallery-dir (#87). Otherwise one row with the top 3 from --gallery-dir.
 "Our model" is offered only when ours.npz exists in every gallery folder the demo uses.
+The look-alikes are shown as their original photos (source_path in <aligned-dir>/meta.csv), because the
+112 x 112 crops look pixelated; if an original is missing, the crop is shown. The matching uses the crops.
 Then open http://127.0.0.1:7860 in the browser.
 """
 
@@ -37,6 +39,9 @@ from whoisit.gallery import top_people
 MODELS = galleries.MODELS
 MODEL_LABELS = {"pretrained": "Ready-made model", "ours": "Our model (ArcFace)"}
 UPLOAD_DIR = Path(get_upload_folder())  # where Gradio stores visitor photos; only files here are deleted
+# preprocess.py keeps source_path as it got it: relative to the start folder (LFW) or to its --image-root
+# (data/celeb_raw for the celebrity photos). The root is not saved, so we try these folders in this order.
+ORIGINAL_ROOTS = (Path("."), Path("data/celeb_raw"))
 # The aligned face of the photo on screen. Its file is kept, because Gradio sends the same path again
 # when the model is switched; it is deleted as soon as the next photo comes in.
 last_face: dict[str, np.ndarray | None] = {}
@@ -52,12 +57,41 @@ def aligned_face(photo_path: str, device: str) -> np.ndarray | None:
     return last_face[photo_path]
 
 
+def original_photos(aligned_dir: Path, roots=ORIGINAL_ROOTS) -> dict[str, Path]:
+    """Aligned image_path -> its original photo, for the rows of aligned_dir/meta.csv whose original exists."""
+    meta = aligned_dir / "meta.csv"
+    if not meta.exists():
+        return {}
+    originals = {}
+    with open(meta, newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            source = row.get("source_path")
+            if not source:
+                continue
+            for root in roots:
+                if (root / source).is_file():  # an absolute source_path stays as it is
+                    originals[row["image_path"]] = root / source
+                    break
+    return originals
+
+
+def show_photo(image_path: str, aligned_dir: Path, originals: dict[str, Path]) -> np.ndarray:
+    """The original photo of a gallery row, or its aligned crop if the original is missing or broken."""
+    if image_path in originals:
+        try:
+            return load_image(originals[image_path])
+        except OSError:  # deleted since the start, or not an image
+            pass
+    return load_image(aligned_dir / image_path)
+
+
 def make_match(model_name: str = "pretrained", device: str = "cpu", gallery_dir: Path = Path("data/gallery"),
-               aligned_dir: Path = Path("data/aligned/lfw"), k: int = 3, model=None):
+               aligned_dir: Path = Path("data/aligned/lfw"), k: int = 3, model=None, original_roots=ORIGINAL_ROOTS):
     """Load the model (unless given) and gallery once and return the function the demo calls for every photo."""
     load, embed = MODELS[model_name]
     model = load(device) if model is None else model
     gallery = np.load(gallery_dir / f"{model_name}.npz")
+    originals = original_photos(aligned_dir, original_roots)  # only changes the picture, not the matching
 
     def match(photo_path: str | None) -> list[tuple[np.ndarray, str]]:
         if photo_path is None:
@@ -66,7 +100,7 @@ def make_match(model_name: str = "pretrained", device: str = "cpu", gallery_dir:
         if face is None:
             raise gr.Error("No face found. Look straight into the camera and try again.")
         query = embed(model, face[None], device)[0]
-        return [(load_image(aligned_dir / gallery["image_paths"][i]), f"{name.replace('_', ' ')} ({score:.2f})")
+        return [(show_photo(gallery["image_paths"][i], aligned_dir, originals), f"{name.replace('_', ' ')} ({score:.2f})")
                 for name, score, i in top_people(query, gallery["embeddings"], gallery["identities"], k)]
 
     return match
@@ -110,6 +144,13 @@ def make_rows(args: argparse.Namespace) -> dict[str, list[tuple[str, object]]]:
     return result
 
 
+def result_gallery(label: str) -> gr.Gallery:
+    """One row of look-alikes. Every row has 3 columns, so the single celebrity twin is as big as one
+    of the most similar faces (fit_columns=True would stretch it over the full width, and then a
+    portrait photo is cut off at the bottom with its name). "contain" shows the whole photo."""
+    return gr.Gallery(label=label, columns=3, fit_columns=False, object_fit="contain")
+
+
 def main() -> None:
     args = parse_args()
     matchers = make_rows(args)
@@ -124,7 +165,7 @@ def main() -> None:
         find,
         [gr.Image(sources=["upload", "webcam"], type="filepath", label="Your Photo"),
          gr.Radio([(MODEL_LABELS[name], name) for name in matchers], value="pretrained", label="Model")],
-        [gr.Gallery(label=label, columns=3, object_fit="contain") for label, _ in matchers["pretrained"]],
+        [result_gallery(label) for label, _ in matchers["pretrained"]],
         title="Celebrity Look-Alike",
         description="The number is the cosine similarity (1 = same face), not a probability. "
                     "Your photo is not saved. It is deleted when the next photo comes in, at the latest after 10 minutes.",
