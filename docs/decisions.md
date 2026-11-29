@@ -501,3 +501,26 @@ Template:
   - The LFW photos are about 20 years old.
   - The demo shows the aligned 112 x 112 crops, so the look-alikes look pixelated. We fix this in "Show the original photos in the demo".
 - Who: Meriem
+## 2026-11-29: Test numbers for ArcFace with its own settings
+
+- Decision: The chosen setting (10 epochs, margin 0.5) was evaluated once on the test people, like in "Final numbers on the test people". This is our second result. After this we do not change the training anymore.
+- Why: The settings were chosen on the validation people only, so the test people show if ArcFace with its own settings is better than cross-entropy.
+- Numbers (test people, 1000 people and 9964 photos, Top 1, mean of 3 seeds, spread in brackets; all numbers in `results/tables/summary_arcface_own.csv` and `results/tuning/m0.5_ep10/<run>/test.json`):
+
+  | N | cross-entropy | ArcFace, same settings | ArcFace, own settings | own minus cross-entropy |
+  |---|---|---|---|---|
+  | 2 | 16.0 % (15.7 to 16.2) | 16.6 % | 14.6 % (14.4 to 14.9) | -1.4 |
+  | 5 | 30.0 % (28.7 to 31.3) | 28.3 % | 25.3 % (24.7 to 25.9) | -4.6 |
+  | 10 | 48.5 % (47.8 to 49.8) | 49.1 % | 46.5 % (45.7 to 47.1) | -2.1 |
+  | 20 | 63.8 % (63.1 to 64.6) | 64.4 % | 66.8 % (66.7 to 67.0) | +3.0 |
+
+  - For every N the seed ranges of cross-entropy and ArcFace with its own settings do not overlap, so these differences are bigger than the noise.
+  - Top 5 shows the same: ArcFace with its own settings is worse with N = 2, 5 and 10 (26.2 %, 41.7 %, 64.3 %) and better with N = 20 (81.4 % against 80.2 %).
+- Result: With its own settings ArcFace is clearly better than cross-entropy only with many photos per person (N = 20), and clearly worse with few photos. This is the opposite of our hypothesis: ArcFace does not help with few photos, it helps with many.
+- Reasons we can show: the shorter training (10 instead of 20 epochs) helps ArcFace with N = 20, where it was best early, and hurts it with few photos (see "Chosen ArcFace setting" and the validation curves).
+- Alternatives: Tune cross-entropy too. We do not, because of time, and we say this in the paper.
+- Risks:
+  - Cross-entropy was not tuned, so the comparison favors ArcFace a bit.
+  - The setting was chosen with N = 2 and N = 20 and only one seed.
+  - This is the second time we look at the test people, for a different setting. The first result (same settings for both losses) stays the main comparison in the paper.
+- Who: Meriem, Melina
