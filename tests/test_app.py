@@ -113,6 +113,63 @@ def test_match_keeps_files_outside_upload_folder(match, lfw_people, tmp_path, mo
     assert photo.exists()
 
 
+def write_originals(folder):
+    # meta.csv like preprocess.py writes it: Ann's originals relative to the start folder (like LFW),
+    # Bob's relative to a root (like data/celeb_raw), Cy's original is missing
+    originals = {"lfw/Ann_A/a0.jpg": (250, 250), "lfw/Ann_A/a1.jpg": (250, 250), "raw/Bob_B/b.jpg": (300, 200)}
+    for path, size in originals.items():
+        (folder / path).parent.mkdir(parents=True, exist_ok=True)
+        cv2.imwrite(str(folder / path), np.zeros((*size, 3), dtype=np.uint8))
+    rows = ["image_path,identity,source_path",
+            "images/p0.jpg,Ann_A,lfw/Ann_A/a0.jpg",
+            "images/p1.jpg,Ann_A,lfw/Ann_A/a1.jpg",
+            "images/p2.jpg,Bob_B,Bob_B/b.jpg",
+            "images/p3.jpg,Cy_C,Cy_C/missing.jpg"]
+    (folder / "meta.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+
+@pytest.fixture
+def original_match(tmp_path, fake_model, monkeypatch):
+    write_gallery(tmp_path)
+    write_originals(tmp_path)
+    monkeypatch.chdir(tmp_path)  # relative source_path is read from the start folder
+    monkeypatch.setattr(app, "aligned_face", lambda photo, device: np.zeros((112, 112, 3), dtype=np.uint8))
+    return lambda: {caption.split(" (")[0]: image.shape for image, caption in
+                    app.make_match(gallery_dir=tmp_path, aligned_dir=tmp_path,
+                                   original_roots=(Path("."), tmp_path / "raw"))("photo.jpg")}
+
+
+def test_match_shows_original_photo_and_crop_if_missing(original_match):
+    shapes = original_match()
+    assert shapes == {"Ann A": (250, 250, 3), "Bob B": (300, 200, 3), "Cy C": (112, 112, 3)}
+
+
+def test_match_shows_crop_if_original_is_broken(original_match, tmp_path):
+    (tmp_path / "raw" / "Bob_B" / "b.jpg").write_text("not an image")
+    assert original_match()["Bob B"] == (112, 112, 3)
+
+
+def test_matching_is_the_same_with_originals(original_match, tmp_path):
+    # the originals only change the picture: same people, same scores, same order
+    model = app.MODELS["pretrained"][0]("cpu")
+    with_originals, crops_only = [
+        app.make_match(gallery_dir=tmp_path, aligned_dir=tmp_path, model=model, original_roots=roots)("photo.jpg")
+        for roots in [(Path("."), tmp_path / "raw"), ()]]
+    assert [caption for _, caption in with_originals] == [caption for _, caption in crops_only]
+    assert {image.shape for image, _ in crops_only} == {(112, 112, 3)}
+
+
+def test_no_meta_csv_means_crops(tmp_path):
+    assert app.original_photos(tmp_path) == {}
+
+
+def test_rows_have_the_same_layout_and_show_whole_photos():
+    # the celebrity twin (1 photo) must not be stretched over the full width
+    for label in ["Most similar faces", "Your celebrity twin"]:
+        row = app.result_gallery(label)
+        assert (row.label, row.columns, row.fit_columns, row.object_fit) == (label, 3, False, "contain")
+
+
 def test_examples_are_lfw_people_outside_the_gallery(tmp_path):
     photos = {"A_A": 1, "B_B": 2, "C_C": 1, "D_D": 1}
     rows = ["image_path,identity"]
