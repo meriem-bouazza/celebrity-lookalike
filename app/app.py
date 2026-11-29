@@ -9,7 +9,9 @@ Usage (the gallery must exist, see README "Run"):
     python app/app.py
     python app/app.py --device cuda
     python app/app.py --gallery-dir data/gallery/celeb --aligned-dir data/aligned/celeb   # celebrity gallery (#71)
-"Our model" is offered only when ours.npz exists in the gallery folder.
+If data/gallery/big/pretrained.npz exists (#83), the demo shows two rows: the most similar faces from the big
+gallery and the celebrity twin from --gallery-dir (#87). Otherwise one row with the top 3 from --gallery-dir.
+"Our model" is offered only when ours.npz exists in every gallery folder the demo uses.
 Then open http://127.0.0.1:7860 in the browser.
 """
 
@@ -51,10 +53,10 @@ def aligned_face(photo_path: str, device: str) -> np.ndarray | None:
 
 
 def make_match(model_name: str = "pretrained", device: str = "cpu", gallery_dir: Path = Path("data/gallery"),
-               aligned_dir: Path = Path("data/aligned/lfw"), k: int = 3):
-    """Load the model and gallery once and return the function the demo calls for every photo."""
+               aligned_dir: Path = Path("data/aligned/lfw"), k: int = 3, model=None):
+    """Load the model (unless given) and gallery once and return the function the demo calls for every photo."""
     load, embed = MODELS[model_name]
-    model = load(device)
+    model = load(device) if model is None else model
     gallery = np.load(gallery_dir / f"{model_name}.npz")
 
     def match(photo_path: str | None) -> list[tuple[np.ndarray, str]]:
@@ -85,20 +87,44 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         help="folder with pretrained.npz and ours.npz (default: LFW gallery)")
     parser.add_argument("--aligned-dir", type=Path, default=Path("data/aligned/lfw"),
                         help="aligned photos the gallery was built from")
+    parser.add_argument("--big-gallery-dir", type=Path, default=Path("data/gallery/big"),
+                        help="big gallery for the most similar faces (#83); skipped when it has no pretrained.npz")
+    parser.add_argument("--big-aligned-dir", type=Path, default=Path("data/aligned/big"),
+                        help="aligned photos the big gallery was built from")
     return parser.parse_args(argv)
+
+
+def make_rows(args: argparse.Namespace) -> dict[str, list[tuple[str, object]]]:
+    """Model name -> [(row label, match)], for every model whose gallery exists in all folders shown."""
+    if (args.big_gallery_dir / "pretrained.npz").exists():
+        rows = [("Most similar faces", args.big_gallery_dir, args.big_aligned_dir, 3),
+                ("Your celebrity twin", args.gallery_dir, args.aligned_dir, 1)]
+    else:
+        rows = [("Your Top 3 Look-Alikes", args.gallery_dir, args.aligned_dir, 3)]
+    result = {}
+    for name in MODEL_LABELS:
+        if all((gallery_dir / f"{name}.npz").exists() for _, gallery_dir, _, _ in rows):
+            model = MODELS[name][0](args.device)  # one model for both rows
+            result[name] = [(label, make_match(name, args.device, gallery_dir, aligned_dir, k, model))
+                            for label, gallery_dir, aligned_dir, k in rows]
+    return result
 
 
 def main() -> None:
     args = parse_args()
-    matchers = {name: make_match(name, args.device, args.gallery_dir, args.aligned_dir)
-                for name in MODEL_LABELS if (args.gallery_dir / f"{name}.npz").exists()}
+    matchers = make_rows(args)
     if "pretrained" not in matchers:  # without it the model choice is empty and every search fails
         raise SystemExit(f"No gallery found: {args.gallery_dir / 'pretrained.npz'} is missing. Build it first (README \"Run\").")
+
+    def find(photo, model_name):
+        results = [match(photo) for _, match in matchers[model_name]]
+        return results[0] if len(results) == 1 else tuple(results)  # Gradio wants a single value for one output
+
     demo = gr.Interface(
-        lambda photo, model_name: matchers[model_name](photo),
+        find,
         [gr.Image(sources=["upload", "webcam"], type="filepath", label="Your Photo"),
          gr.Radio([(MODEL_LABELS[name], name) for name in matchers], value="pretrained", label="Model")],
-        gr.Gallery(label="Your Top 3 Look-Alikes", columns=3, object_fit="contain"),
+        [gr.Gallery(label=label, columns=3, object_fit="contain") for label, _ in matchers["pretrained"]],
         title="Celebrity Look-Alike",
         description="The number is the cosine similarity (1 = same face), not a probability. "
                     "Your photo is not saved. It is deleted when the next photo comes in, at the latest after 10 minutes.",
