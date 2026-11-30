@@ -3,7 +3,8 @@
 Runs only locally (127.0.0.1, share=False, analytics off) and stores no visitor images:
 the uploaded photo is deleted when the next photo comes in, run history in the browser is off,
 and Gradio's file cache deletes files older than 5 minutes every 5 minutes.
-The camera starts only after a click. The demo starts with the ready-made model; a button switches to ours.
+The camera starts only after a click. Both models are shown side by side, each with its look-alikes ranked
+best first ("1. ...", #106).
 
 Usage (the gallery must exist, see README "Run"):
     python app/app.py
@@ -11,7 +12,7 @@ Usage (the gallery must exist, see README "Run"):
     python app/app.py --gallery-dir data/gallery/celeb --aligned-dir data/aligned/celeb   # celebrity gallery (#71)
 If data/gallery/big/pretrained.npz exists (#83), the demo shows two rows: the most similar faces from the big
 gallery and the celebrity twin from --gallery-dir (#87). Otherwise one row with the top 3 from --gallery-dir.
-"Our model" is offered only when ours.npz exists in every gallery folder the demo uses.
+"Our model" is shown only when ours.npz exists in every gallery folder the demo uses.
 The look-alikes are shown as their original photos (source_path in <aligned-dir>/meta.csv), because the
 112 x 112 crops look pixelated; if an original is missing, the crop is shown. The matching uses the crops.
 Each look-alike shows "59 % look-alike": 0 % = median score of two strangers, 100 % = 90th percentile of the
@@ -47,8 +48,14 @@ UPLOAD_DIR = Path(get_upload_folder())  # where Gradio stores visitor photos; on
 # preprocess.py keeps source_path as it got it: relative to the start folder (LFW) or to its --image-root
 # (data/celeb_raw for the celebrity photos). The root is not saved, so we try these folders in this order.
 ORIGINAL_ROOTS = (Path("."), Path("data/celeb_raw"))
+# Gradio cuts long captions to "1. Lance Arm..." and makes every gallery at least 450 px high, so the two rows
+# do not fit on one screen (#106). The class names are internals of Gradio 6.30 (pinned in requirements.txt).
+CSS = """
+.caption-label { white-space: normal !important; max-width: none !important; left: var(--block-label-margin); }
+.grid-wrap.fixed-height { min-height: 0 !important; max-height: none !important; }
+"""
 # The aligned face of the photo on screen. Its file is kept, because Gradio sends the same path again
-# when the model is switched; it is deleted as soon as the next photo comes in.
+# when the button is pressed again; it is deleted as soon as the next photo comes in.
 last_face: dict[str, np.ndarray | None] = {}
 
 
@@ -108,8 +115,10 @@ def make_match(model_name: str = "pretrained", device: str = "cpu", gallery_dir:
         if face is None:
             raise gr.Error("No face found. Look straight into the camera and try again.")
         query = embed(model, face[None], device)[0]
-        return [(show_photo(gallery["image_paths"][i], aligned_dir, originals), caption(name, score, scale))
-                for name, score, i in top_people(query, gallery["embeddings"], gallery["identities"], k)]
+        people = top_people(query, gallery["embeddings"], gallery["identities"], k)
+        return [(show_photo(gallery["image_paths"][i], aligned_dir, originals),
+                 f"{rank}. {caption(name, score, scale)}")  # "1. ..." is the best match (#106)
+                for rank, (name, score, i) in enumerate(people, start=1)]
 
     return match
 
@@ -169,30 +178,42 @@ def result_gallery(label: str) -> gr.Gallery:
     return gr.Gallery(label=label, columns=3, fit_columns=False, object_fit="contain")
 
 
+def build_demo(matchers: dict[str, list[tuple[str, object]]], examples: list[str]) -> gr.Blocks:
+    """The photo on the left, next to it one column per model with its ranked look-alikes for every row (#106)."""
+
+    def find(photo):
+        results = [match(photo) for rows in matchers.values() for _, match in rows]  # same order as the galleries
+        return results[0] if len(results) == 1 else tuple(results)  # Gradio wants a single value for one output
+
+    with gr.Blocks(title="Celebrity Look-Alike", delete_cache=(300, 300)) as demo:
+        gr.Markdown("# Celebrity Look-Alike\n0 % = like two random strangers, 100 % = like two very similar photos "
+                    "of the same person. Your photo is not saved. It is deleted when the next photo comes in, "
+                    "at the latest after 10 minutes.")
+        with gr.Row():
+            with gr.Column(scale=2):  # narrower than a model, so the look-alikes are big enough on a laptop screen
+                photo = gr.Image(sources=["upload", "webcam"], type="filepath", label="Your Photo")
+                find_button = gr.Button("Find My Look-Alikes", variant="primary")
+                clear_button = gr.ClearButton(photo)
+                if examples:
+                    gr.Examples(examples, inputs=photo)
+            galleries = []
+            for name, rows in matchers.items():
+                with gr.Column(scale=3):
+                    gr.Markdown(f"### {MODEL_LABELS[name]}")
+                    galleries += [result_gallery(label) for label, _ in rows]
+        clear_button.add(galleries)
+        find_button.click(find, photo, galleries)
+    return demo
+
+
 def main() -> None:
     args = parse_args()
     matchers = make_rows(args)
-    if "pretrained" not in matchers:  # without it the model choice is empty and every search fails
+    if "pretrained" not in matchers:  # without it the ready-made column is missing; with no gallery every search fails
         raise SystemExit(f"No gallery found: {args.gallery_dir / 'pretrained.npz'} is missing. Build it first (README \"Run\").")
-
-    def find(photo, model_name):
-        results = [match(photo) for _, match in matchers[model_name]]
-        return results[0] if len(results) == 1 else tuple(results)  # Gradio wants a single value for one output
-
-    demo = gr.Interface(
-        find,
-        [gr.Image(sources=["upload", "webcam"], type="filepath", label="Your Photo"),
-         gr.Radio([(MODEL_LABELS[name], name) for name in matchers], value="pretrained", label="Model")],
-        [result_gallery(label) for label, _ in matchers["pretrained"]],
-        title="Celebrity Look-Alike",
-        description="0 % = like two random strangers, 100 % = like two very similar photos of the same person. "
-                    "Your photo is not saved. It is deleted when the next photo comes in, at the latest after 10 minutes.",
-        submit_btn="Find My Look-Alikes",
-        examples=[[photo, "pretrained"] for photo in example_photos()],
-        flagging_mode="never",
-        delete_cache=(300, 300),
-    )
-    demo.launch(server_name="127.0.0.1", share=False, run_history=False)  # Gradio would keep every photo in the browser
+    demo = build_demo(matchers, example_photos())
+    demo.launch(server_name="127.0.0.1", share=False, run_history=False,  # Gradio would keep every photo in the browser
+                css=CSS)
 
 
 if __name__ == "__main__":
