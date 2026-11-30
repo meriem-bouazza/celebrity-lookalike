@@ -37,12 +37,9 @@ def test_twin_stats_counts_coverage_and_most_common():
 
 
 def test_visitors_are_lfw_people_with_one_photo_outside_the_galleries():
-    lfw_rows = [{"image_path": "a1.jpg", "identity": "A"}, {"image_path": "b1.jpg", "identity": "B"},
-                {"image_path": "b2.jpg", "identity": "B"}, {"image_path": "c1.jpg", "identity": "C"},
-                {"image_path": "d1.jpg", "identity": "D"}]
     aligned_rows = [{"image_path": "images/a1.jpg", "identity": "A"}, {"image_path": "images/b1.jpg", "identity": "B"},
-                    {"image_path": "images/c1.jpg", "identity": "C"}]  # D was not aligned (no face found)
-    rows = twins.pick_visitors(lfw_rows, aligned_rows, gallery_people={"C"})
+                    {"image_path": "images/b2.jpg", "identity": "B"}, {"image_path": "images/c1.jpg", "identity": "C"}]
+    rows = twins.pick_visitors(aligned_rows, gallery_people={"C"})
     assert [r["identity"] for r in rows] == ["A"]
 
 
@@ -55,13 +52,10 @@ def test_main_writes_tables_and_figure(tmp_path, monkeypatch):
     rng = np.random.default_rng(0)
     aligned = tmp_path / "aligned"
     (aligned / "images").mkdir(parents=True)
-    lfw = ["image_path,identity"]
     meta = ["image_path,identity"]
     for name in ["V1", "V2", "V3"]:
         cv2.imwrite(str(aligned / "images" / f"{name}.jpg"), rng.integers(0, 256, (112, 112, 3), dtype=np.uint8))
-        lfw.append(f"{name}.jpg,{name}")
         meta.append(f"images/{name}.jpg,{name}")
-    (tmp_path / "lfw.csv").write_text("\n".join(lfw))
     (aligned / "meta.csv").write_text("\n".join(meta))
     for folder, people in (("celeb", ["A", "B"]), ("big", ["A", "B", "C", "D"])):
         (tmp_path / folder).mkdir()
@@ -75,7 +69,7 @@ def test_main_writes_tables_and_figure(tmp_path, monkeypatch):
     monkeypatch.setitem(twins.MODELS, "ours", fake)
     monkeypatch.setattr(sys, "argv", ["twins", "--celeb-gallery-dir", str(tmp_path / "celeb"),
                                       "--big-gallery-dir", str(tmp_path / "big"), "--aligned-dir", str(aligned),
-                                      "--metadata", str(tmp_path / "lfw.csv"), "--out", str(tmp_path / "t.csv"),
+                                      "--out", str(tmp_path / "t.csv"),
                                       "--counts-out", str(tmp_path / "c.csv"), "--figure", str(tmp_path / "f.png")])
     twins.main()
     with open(tmp_path / "t.csv", newline="") as f:
