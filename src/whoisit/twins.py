@@ -1,6 +1,6 @@
 """Does the demo give everybody the same celebrity twin? (#105, "hubness")
 
-Visitors are the LFW people with only one photo: they are in no gallery. For each visitor and each model
+Visitors are the LFW people with only one aligned photo who are in no gallery. For each visitor and each model
 we take the celebrity twin (top 1 from the 119 well-known people) and the top 3 from the big gallery, then count:
 coverage (how many gallery people are ever chosen), the expected coverage if the choice were random,
 the most common twin, and a Gini value (0 = every person chosen equally often, near 1 = one person always).
@@ -67,9 +67,9 @@ def twin_stats(chosen: np.ndarray, people: list[str]) -> tuple[dict, dict[str, i
     }, counts
 
 
-def pick_visitors(lfw_rows: list[dict], aligned_rows: list[dict], gallery_people: set[str]) -> list[dict]:
-    """Aligned photos of LFW people with exactly one photo who are in none of the galleries."""
-    photos = Counter(row["identity"] for row in lfw_rows)
+def pick_visitors(aligned_rows: list[dict], gallery_people: set[str]) -> list[dict]:
+    """Aligned photos of LFW people with exactly one aligned photo who are in none of the galleries."""
+    photos = Counter(row["identity"] for row in aligned_rows)
     return [row for row in aligned_rows
             if photos[row["identity"]] == 1 and row["identity"] not in gallery_people]
 
@@ -114,7 +114,6 @@ def main() -> None:
     parser.add_argument("--celeb-gallery-dir", type=Path, default=Path("data/gallery/celeb"))
     parser.add_argument("--big-gallery-dir", type=Path, default=Path("data/gallery/big"))
     parser.add_argument("--aligned-dir", type=Path, default=Path("data/aligned/lfw"), help="aligned LFW photos")
-    parser.add_argument("--metadata", type=Path, default=Path("data/lfw_meta.csv"), help="all LFW photos")
     parser.add_argument("--device", default="cpu", help="cpu or cuda")
     parser.add_argument("--out", type=Path, default=Path("results/tables/twins.csv"))
     parser.add_argument("--counts-out", type=Path, default=Path("results/tables/twin_counts.csv"))
@@ -124,9 +123,9 @@ def main() -> None:
     galleries = {model: {name: np.load(getattr(args, folder) / f"{model}.npz") for name, folder, _ in ROWS}
                  for model in MODEL_LABELS}
     in_galleries = {str(p) for g in galleries.values() for data in g.values() for p in data["identities"]}
-    visitors = pick_visitors(read_csv(args.metadata), read_csv(args.aligned_dir / "meta.csv"), in_galleries)
+    visitors = pick_visitors(read_csv(args.aligned_dir / "meta.csv"), in_galleries)
     faces = np.stack([load_image(args.aligned_dir / row["image_path"]) for row in visitors])
-    print(f"{len(visitors)} visitors (LFW people with one photo, in no gallery)")
+    print(f"{len(visitors)} visitors (LFW people with one aligned photo, in no gallery)")
 
     table, count_rows, celeb_counts = [], [], {}
     for model_name in MODEL_LABELS:
