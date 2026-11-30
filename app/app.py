@@ -14,6 +14,10 @@ gallery and the celebrity twin from --gallery-dir (#87). Otherwise one row with 
 "Our model" is offered only when ours.npz exists in every gallery folder the demo uses.
 The look-alikes are shown as their original photos (source_path in <aligned-dir>/meta.csv), because the
 112 x 112 crops look pixelated; if an original is missing, the crop is shown. The matching uses the crops.
+Each look-alike shows "59 % look-alike": 0 % = median score of two strangers, 100 % = 90th percentile of the
+scores of two photos of the same person, from <big-gallery-dir>/<model>_scale.json (python -m whoisit.score_distribution,
+#103). Both rows use this one scale per model, so the same gallery photo shows the same % in both rows. The score of
+a person is always the cosine with their best single photo. Without that file the caption shows the raw score.
 Then open http://127.0.0.1:7860 in the browser.
 """
 
@@ -34,6 +38,7 @@ from gradio.utils import get_upload_folder
 from whoisit.data.align import detect_and_align, load_image
 from whoisit import gallery as galleries
 from whoisit.gallery import top_people
+from whoisit.score_distribution import load_scale, look_alike
 
 # The one setting that switches the model: name -> (load, embed); its gallery is <gallery_dir>/<name>.npz.
 MODELS = galleries.MODELS
@@ -86,12 +91,15 @@ def show_photo(image_path: str, aligned_dir: Path, originals: dict[str, Path]) -
 
 
 def make_match(model_name: str = "pretrained", device: str = "cpu", gallery_dir: Path = Path("data/gallery"),
-               aligned_dir: Path = Path("data/aligned/lfw"), k: int = 3, model=None, original_roots=ORIGINAL_ROOTS):
-    """Load the model (unless given) and gallery once and return the function the demo calls for every photo."""
+               aligned_dir: Path = Path("data/aligned/lfw"), k: int = 3, model=None, original_roots=ORIGINAL_ROOTS,
+               scale_dir: Path | None = None):
+    """Load the model (unless given) and gallery once and return the function the demo calls for every photo.
+    The look-alike scale is read from scale_dir (default: gallery_dir)."""
     load, embed = MODELS[model_name]
     model = load(device) if model is None else model
     gallery = np.load(gallery_dir / f"{model_name}.npz")
     originals = original_photos(aligned_dir, original_roots)  # only changes the picture, not the matching
+    scale = load_scale(scale_dir or gallery_dir, model_name)  # only changes the caption, not the matching
 
     def match(photo_path: str | None) -> list[tuple[np.ndarray, str]]:
         if photo_path is None:
@@ -100,10 +108,18 @@ def make_match(model_name: str = "pretrained", device: str = "cpu", gallery_dir:
         if face is None:
             raise gr.Error("No face found. Look straight into the camera and try again.")
         query = embed(model, face[None], device)[0]
-        return [(show_photo(gallery["image_paths"][i], aligned_dir, originals), f"{name.replace('_', ' ')} ({score:.2f})")
+        return [(show_photo(gallery["image_paths"][i], aligned_dir, originals), caption(name, score, scale))
                 for name, score, i in top_people(query, gallery["embeddings"], gallery["identities"], k)]
 
     return match
+
+
+def caption(name: str, score: float, scale: dict | None) -> str:
+    """Name and the look-alike scale, or the raw score if the gallery has no scale file."""
+    name = name.replace("_", " ")
+    if scale is None:
+        return f"{name} ({score:.2f})"
+    return f"{name} · {look_alike(score, scale)} % look-alike"
 
 
 def example_photos(metadata: Path = Path("data/lfw_meta.csv"), k: int = 4) -> list[str]:
@@ -139,7 +155,9 @@ def make_rows(args: argparse.Namespace) -> dict[str, list[tuple[str, object]]]:
     for name in MODEL_LABELS:
         if all((gallery_dir / f"{name}.npz").exists() for _, gallery_dir, _, _ in rows):
             model = MODELS[name][0](args.device)  # one model for both rows
-            result[name] = [(label, make_match(name, args.device, gallery_dir, aligned_dir, k, model))
+            # one scale per model for both rows (the big gallery's), so the same photo shows the same %
+            result[name] = [(label, make_match(name, args.device, gallery_dir, aligned_dir, k, model,
+                                               scale_dir=args.big_gallery_dir))
                             for label, gallery_dir, aligned_dir, k in rows]
     return result
 
@@ -167,7 +185,7 @@ def main() -> None:
          gr.Radio([(MODEL_LABELS[name], name) for name in matchers], value="pretrained", label="Model")],
         [result_gallery(label) for label, _ in matchers["pretrained"]],
         title="Celebrity Look-Alike",
-        description="The number is the cosine similarity (1 = same face), not a probability. "
+        description="0 % = like two random strangers, 100 % = like two very similar photos of the same person. "
                     "Your photo is not saved. It is deleted when the next photo comes in, at the latest after 10 minutes.",
         submit_btn="Find My Look-Alikes",
         examples=[[photo, "pretrained"] for photo in example_photos()],

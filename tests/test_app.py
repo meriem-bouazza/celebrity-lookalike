@@ -1,5 +1,7 @@
 """Test for app/app.py, offline (untrained face model, tiny fake gallery)."""
 
+import json
+import re
 import sys
 from pathlib import Path
 
@@ -11,6 +13,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 import app  # noqa: E402
 
+from whoisit import score_distribution  # noqa: E402
 from whoisit.gallery import embed_pretrained, load_pretrained  # noqa: E402
 
 
@@ -157,6 +160,98 @@ def test_matching_is_the_same_with_originals(original_match, tmp_path):
         for roots in [(Path("."), tmp_path / "raw"), ()]]
     assert [caption for _, caption in with_originals] == [caption for _, caption in crops_only]
     assert {image.shape for image, _ in crops_only} == {(112, 112, 3)}
+
+
+def write_scale(folder, stranger_median, same_p90, model_name="pretrained"):
+    # same_median is in the real files, but the scale does not use it
+    scale = {"stranger_median": stranger_median, "same_median": same_p90 - 0.2, "same_p90": same_p90}
+    score_distribution.scale_path(folder, model_name).write_text(json.dumps(scale), encoding="utf-8")
+
+
+def test_scale_caption_keeps_names_and_order(original_match, tmp_path):
+    model = app.MODELS["pretrained"][0]("cpu")
+    make = lambda: app.make_match(gallery_dir=tmp_path, aligned_dir=tmp_path, model=model)("photo.jpg")  # noqa: E731
+    raw_only = make()
+    assert all(re.fullmatch(r".+ \(-?\d\.\d\d\)", caption) for _, caption in raw_only)  # no scale file: as before
+
+    # a wide scale, so the random fake scores are not all clipped
+    write_scale(tmp_path, -1.0, 1.0)
+    with_scale = make()
+    names = [caption.split(" (")[0] for _, caption in raw_only]
+    assert [caption.split(" · ")[0] for _, caption in with_scale] == names
+    values = [int(re.fullmatch(r".+ · (\d+) % look-alike", caption).group(1)) for _, caption in with_scale]
+    # each value from its raw score, best match first
+    scores = [float(caption.rsplit("(", 1)[1].rstrip(")")) for _, caption in raw_only]
+    assert values == [pytest.approx((score + 1) / 2 * 100, abs=1) for score in scores]
+    assert values == sorted(values, reverse=True)
+
+
+def test_caption_scale_and_clipping():
+    # 100 % at the 90th percentile of the same person, not at its median
+    scale = {"stranger_median": 0.1, "same_median": 0.35, "same_p90": 0.6}
+    assert app.caption("Ann_A", 0.4, scale) == "Ann A · 60 % look-alike"
+    assert app.caption("Ann_A", 0.1, scale) == "Ann A · 0 % look-alike"
+    assert app.caption("Ann_A", 0.6, scale) == "Ann A · 100 % look-alike"
+    # below the strangers and above the same person: clipped
+    assert app.caption("Ann_A", -0.3, scale) == "Ann A · 0 % look-alike"
+    assert app.caption("Ann_A", 0.95, scale) == "Ann A · 100 % look-alike"
+    assert app.caption("Ann_A", 0.4, None) == "Ann A (0.40)"
+
+
+def test_old_scale_file_shows_raw_score(original_match, tmp_path):
+    # a scale file from before same_p90 counts as missing, instead of an error
+    path = score_distribution.scale_path(tmp_path, "pretrained")
+    path.write_text(json.dumps({"stranger_median": 0.0, "same_median": 0.5}), encoding="utf-8")
+    result = app.make_match(gallery_dir=tmp_path, aligned_dir=tmp_path)("photo.jpg")
+    assert all("look-alike" not in caption for _, caption in result)
+
+
+@pytest.fixture
+def two_rows(tmp_path, fake_model, monkeypatch):
+    # the same 4 gallery photos in both galleries, like Shakira's photos in big and celeb
+    celeb, big = tmp_path / "celeb", tmp_path / "big"
+    write_gallery(celeb)
+    write_gallery(big)
+    monkeypatch.setattr(app, "aligned_face", lambda photo, device: np.zeros((112, 112, 3), dtype=np.uint8))
+    args = app.parse_args(["--gallery-dir", str(celeb), "--aligned-dir", str(celeb),
+                           "--big-gallery-dir", str(big), "--big-aligned-dir", str(big)])
+    return celeb, big, args
+
+
+def test_same_gallery_photo_gives_same_caption_in_both_rows(two_rows):
+    celeb, big, args = two_rows
+    write_scale(big, -1.0, 1.0)
+    # a different celeb scale must not be used, else the twin would show another %
+    write_scale(celeb, -0.5, 0.2)
+    write_scale(big, 5.0, 6.0, model_name="ours")  # the other model's scale must not be used either
+    big_row, celeb_row = [match("photo.jpg") for _, match in app.make_rows(args)["pretrained"]]
+    assert len(celeb_row) == 1
+    assert celeb_row[0][1] == big_row[0][1]
+    assert re.fullmatch(r".+ · \d+ % look-alike", celeb_row[0][1])
+    # with the "ours" scale or clipping every value would be 0 %
+    assert not celeb_row[0][1].endswith(" 0 % look-alike")
+
+
+def test_no_big_scale_shows_raw_score_in_both_rows(two_rows):
+    celeb, _, args = two_rows
+    write_scale(celeb, -1.0, 1.0)  # the celeb scale is not used by the app
+    big_row, celeb_row = [match("photo.jpg") for _, match in app.make_rows(args)["pretrained"]]
+    assert all("look-alike" not in caption for _, caption in big_row + celeb_row)
+    assert celeb_row[0][1] == big_row[0][1]
+
+
+def test_one_row_uses_the_big_gallery_scale(tmp_path, fake_model, monkeypatch):
+    # without big pretrained.npz there is one row, but a scale in the big folder is still used
+    big = tmp_path / "big"
+    big.mkdir()
+    write_scale(big, -1.0, 1.0)
+    write_gallery(tmp_path)
+    monkeypatch.setattr(app, "aligned_face", lambda photo, device: np.zeros((112, 112, 3), dtype=np.uint8))
+    args = app.parse_args(["--gallery-dir", str(tmp_path), "--aligned-dir", str(tmp_path),
+                           "--big-gallery-dir", str(big)])
+    [(label, match)] = app.make_rows(args)["pretrained"]
+    assert label == "Your Top 3 Look-Alikes"
+    assert all("look-alike" in caption for _, caption in match("photo.jpg"))
 
 
 def test_no_meta_csv_means_crops(tmp_path):

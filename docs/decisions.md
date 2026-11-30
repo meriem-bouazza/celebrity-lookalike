@@ -535,3 +535,12 @@ Template:
   - The app must be started from the repo folder, otherwise it finds no originals and shows the crops.
   - The original photos follow the same license rules as before: only in the local demo, never on the poster or in the paper.
 - Who: Meriem
+
+## 2026-11-30: Show a look-alike scale instead of the raw score in the demo
+
+- Decision: The demo shows "<Name> · X % look-alike" instead of the raw cosine score. 0 % = median score of two strangers, 100 % = 90th percentile of two photos of the same person, clipped to 0–100. There is one scale per model, computed on the big gallery, and both rows use it. The matching does not change (#103).
+- Why: Visitors read 0.38 as "38 % similar", but for two strangers 0.38 is already very high. The two models also have different raw scales.
+- Numbers: Big gallery, ready-made model: strangers median 0.027, same person median 0.767, 90th percentile 0.881. Our model: 0.012, 0.373, 0.588. Table in results/tables/score_distribution.csv, picture in results/figures/score_distribution.png.
+- Alternatives: "More similar than X % of pairs of strangers" was right, but the best match was almost always 99.x %. With the same-person median as 100 %, our model showed 100 % for every top match. A scale per gallery gave the same photo different numbers in the two rows.
+- Risks: The numbers only compare within one model, and our model gives other numbers than the ready-made one for the same photo. The scale comes from pairs of gallery photos, not from visitor photos, so it is a guide, not an exact value.
+- Who: Meriem
