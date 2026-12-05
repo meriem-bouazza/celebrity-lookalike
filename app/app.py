@@ -133,13 +133,34 @@ ON_LOAD = ("() => { document.body.classList.remove('dark');"
            " document.getElementById('title')?.setAttribute('aria-live', 'polite');"
            " document.querySelector('#model')?.setAttribute('aria-label', 'Model'); }")
 START_TITLE = '<span class="lead">Upload or take a photo</span><h1 class="twin-name">Who is your twin?</h1>'
+LIVE_TITLE = '<span class="lead">Live camera</span><h1 class="twin-name">Look into the camera</h1>'
+# Gradio's webcam needs two clicks of its own (access, then record); the Live Camera button does both
+START_CAMERA = """async () => {
+  const live = document.querySelector('#live');
+  if (!live || !live.offsetParent) return;  // the button just stopped the camera
+  const find = (pick) => new Promise((done) => {
+    const started = Date.now();
+    const timer = setInterval(() => {
+      const button = pick();
+      if (button || Date.now() - started > 5000) { clearInterval(timer); done(button); }
+    }, 100);
+  });
+  (await find(() => [...live.querySelectorAll('button')].find((b) => b.className.split(' ').every(
+    (c) => !['upload-container', 'capture-button'].includes(c)))))?.click();
+  (await find(() => live.querySelector('.capture-button')))?.click();
+}"""
+NO_FACE_TITLE = '<span class="lead">No face found</span><h1 class="twin-name">Look straight into the camera</h1>'
 # The aligned face of the photo on screen. Its file is kept, because Gradio sends the same path again
 # when the button is pressed again; it is deleted as soon as the next photo comes in.
 last_face: dict[str, tuple[np.ndarray, np.ndarray] | None] = {}
 
 
-def detected(photo_path: str, device: str) -> tuple[np.ndarray, np.ndarray] | None:
-    """(Aligned 112 x 112 face, its 5 landmarks in the photo) of the largest face, or None if there is none."""
+def detected(photo_path: str | np.ndarray, device: str) -> tuple[np.ndarray, np.ndarray] | None:
+    """(Aligned 112 x 112 face, its 5 landmarks in the photo) of the largest face, or None if there is none.
+    A live camera frame comes as an RGB array; it is neither kept nor written to disk."""
+    if isinstance(photo_path, np.ndarray):
+        face = detect_largest_face(photo_path, device=device)
+        return None if face is None else (align_face(photo_path, face[0]), face[0])
     if photo_path not in last_face:
         for old_path in last_face:
             if Path(old_path).resolve().is_relative_to(UPLOAD_DIR.resolve()):
@@ -357,22 +378,45 @@ def build_demo(matchers: dict[str, list[tuple[str, object]]], examples: list[str
                 start: gr.update(visible=True), new_photo_button: gr.update(visible=False), twin: None, badge: "",
                 title: START_TITLE, also_html: ""}
 
+    def toggle_live(on):
+        on = not on
+        return {**new_photo(), live_on: on, live_cam: gr.update(value=None, visible=on),
+                upload: gr.update(value=None, visible=not on), start: gr.update(visible=not on),
+                live_button: gr.update(value="Stop Live Camera" if on else "Live Camera",
+                                       variant="primary" if on else "secondary"),
+                title: LIVE_TITLE if on else START_TITLE}
+
+    def live(frame, points, model):
+        if frame is None:
+            return {}
+        try:
+            found = {name: [match(frame, points=points) for _, match in rows] for name, rows in matchers.items()}
+        except gr.Error:  # no face in this frame: a hint, and the last result stays
+            return {title: NO_FACE_TITLE}
+        return {state: found, **show(found, model)}
+
     first = next(iter(matchers))
     with gr.Blocks(title="Celebrity Look-Alike", delete_cache=(300, 300)) as demo:
         state = gr.State(None)  # model name -> rows of results of the last search
         points = gr.State(False)
+        live_on = gr.State(False)
         with gr.Row(elem_classes="la-header"):
             gr.HTML('<span class="brand">Look-Alike</span>', container=False, padding=False)
             model = gr.Radio([(MODEL_LABELS[name], name) for name in matchers], value=first, label="Model", elem_id="model",
                              show_label=False, container=False, elem_classes="model-pill", visible=len(matchers) > 1)
             gr.HTML('<span class="note">Your photo is not saved</span>', container=False, padding=False)
         with gr.Row(elem_classes="toolbar"):
+            live_button = gr.Button("Live Camera", variant="secondary", elem_id="live-button",
+                                    elem_classes="points-button", scale=0, min_width=200)
             points_button = gr.Button("Show Face Points", variant="secondary", elem_classes="points-button",
                                       scale=0, min_width=200)
         with gr.Row(elem_classes="faceoff"):
             with gr.Column():
                 upload = gr.Image(sources=["upload", "webcam"], type="filepath", label="Your photo", show_label=False,
                                   height=440, elem_id="photo", elem_classes="tile")
+                # numpy, not filepath: a frame stays in memory and is never written to disk
+                live_cam = gr.Image(sources=["webcam"], streaming=True, type="numpy", label="Live camera",
+                                    show_label=False, height=440, elem_id="live", elem_classes="tile", visible=False)
                 you_tile = gr.Image(label="You", alt_text="You", show_label=False, interactive=False, container=False, buttons=[], height=440,
                                     elem_id="you", elem_classes="tile", visible=False)
                 with gr.Row(elem_classes="figcap"):
@@ -400,6 +444,10 @@ def build_demo(matchers: dict[str, list[tuple[str, object]]], examples: list[str
         points_button.click(toggle_points, points, [points, points_button]).then(
             redraw, [state, upload, points, model], results)
         new_photo_button.click(new_photo, None, results)
+        live_button.click(toggle_live, live_on, results + [live_on, live_cam, live_button]).then(None, js=START_CAMERA)
+        # always_last: a slow laptop skips frames instead of falling behind
+        live_cam.stream(live, [live_cam, points, model], results, stream_every=1.5, trigger_mode="always_last",
+                        concurrency_limit=1, show_progress="hidden")
     return demo
 
 

@@ -131,6 +131,15 @@ def test_match_keeps_files_outside_upload_folder(match, lfw_people, tmp_path, mo
     assert photo.exists()
 
 
+def test_match_takes_a_live_frame_and_keeps_nothing(match, lfw_people):
+    app.last_face.clear()
+    frame = app.load_image(next(iter(lfw_people.values()))[0])  # a camera frame comes as an RGB array
+    assert len(match(frame)) == 3
+    assert app.last_face == {}  # a frame is never kept or written to disk
+    with pytest.raises(gr.Error):
+        match(np.zeros((200, 200, 3), dtype=np.uint8))
+
+
 def write_originals(folder):
     # meta.csv like preprocess.py writes it: Ann's originals relative to the start folder (like LFW),
     # Bob's relative to a root (like data/celeb_raw), Cy's original is missing
@@ -361,6 +370,39 @@ def test_new_photo_brings_the_upload_back():
     assert out[by_id(demo, "photo")] == {"__type__": "update", "value": None, "visible": True}
     assert out[by_id(demo, "you")]["visible"] is False and out[by_id(demo, "badge")] == ""
     assert out[event_named(demo, "show").inputs[0]] is None  # the stored results are gone
+
+
+def test_live_button_starts_and_stops_the_camera():
+    demo = app.build_demo(fake_matchers(), examples=[], you_photo=fake_you)
+    live = by_id(demo, "live")
+    assert isinstance(live, gr.Image) and live.streaming and live.sources == ["webcam"]
+    assert live.visible is False  # the camera starts only after a click
+    toggle = event_named(demo, "toggle_live")
+    out = toggle.fn(False)
+    assert out[live]["visible"] is True and out[by_id(demo, "photo")]["visible"] is False
+    assert out[by_id(demo, "live-button")]["value"] == "Stop Live Camera"
+    # one click is enough: the page presses Gradio's own webcam and record buttons afterwards
+    assert any(f.js == app.START_CAMERA for f in demo.fns.values())
+    out = toggle.fn(True)
+    assert out[live]["visible"] is False and out[by_id(demo, "photo")]["visible"] is True
+    assert out[by_id(demo, "live-button")]["value"] == "Live Camera"
+    assert out[by_id(demo, "title")] == app.START_TITLE
+
+
+def test_live_frames_refresh_the_result_and_hint_without_a_face():
+    demo = app.build_demo(fake_matchers(), examples=[], you_photo=fake_you)
+    stream = event_named(demo, "live")
+    assert 1 <= stream.stream_every <= 2  # a frame every 1 to 2 seconds
+    frame = np.zeros((8, 8, 3), np.uint8)
+    out = stream.fn(frame, False, "ours")
+    assert "ours/Your celebrity twin" in out[by_id(demo, "title")] and "50&nbsp;%" in out[by_id(demo, "badge")]
+    assert stream.fn(None, False, "ours") == {}
+
+    def no_face(photo, points=False):
+        raise gr.Error("No face found.")
+    demo = app.build_demo({"pretrained": [("Your celebrity twin", no_face)]}, examples=[], you_photo=fake_you)
+    out = event_named(demo, "live").fn(frame, False, "pretrained")  # a hint, not an error
+    assert out == {by_id(demo, "title"): app.NO_FACE_TITLE}
 
 
 def test_look_alike_list_shows_photo_name_and_percent():
