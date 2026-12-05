@@ -1,0 +1,33 @@
+% Introduction (#90). Numbers: docs/decisions.md and results/tables/summary*.csv.
+\section{Introduction}
+\label{sec:introduction}
+
+Face recognition often has to work with only a few photos of each person.
+A photo archive or a look-alike app may have two or five photos of a person, not hundreds.
+Modern face models therefore do not learn the people directly.
+A neural network maps each face to an \emph{embedding}: a vector, here with 512 numbers, in which photos of the same person are close and photos of different people are far apart.
+A new person can then be found with cosine similarity, without training again.
+
+There are two common ways to train such an embedding.
+The first treats training as classification: the network predicts the identity of each training photo with a softmax layer and the cross-entropy loss, and the layer before the classifier is used as the embedding~\cite{taigman2014deepface}.
+The second adds a margin to the softmax, so that the photos of one person must lie clearly closer to their own class than to any other class.
+ArcFace~\cite{deng2019arcface}, a widely used loss of this kind, adds the margin to the angle between the embedding and the class weight.
+It is less clear whether such losses, developed on large datasets, also help when each person has only a few training photos.
+
+We therefore ask: \emph{With few photos per person ($N = 2, 5, 10, 20$), does ArcFace give better face embeddings than cross-entropy?}
+We expected ArcFace to be better with few photos, with a smaller gap for more photos.
+
+To answer this, we fine-tune a ResNet-18~\cite{he2016resnet} with ImageNet weights on CelebA~\cite{liu2015celeba} faces aligned with MTCNN~\cite{zhang2016mtcnn}.
+Both losses use the same network, data and settings, and every setting is trained with 3 seeds.
+Training, validation and test people are disjoint, and we measure Top-1 and Top-5 retrieval on 1000 unseen test people.
+We also built a local look-alike demo for the KI-Con.
+
+With the same settings for both losses, the hypothesis is not supported: most differences in Top-1 are smaller than the spread over the seeds.
+With its own settings, chosen on the validation people only, ArcFace is worse than cross-entropy for $N = 2$, $5$ and $10$ and better for $N = 20$ (Top-1 66.8\,\% against 63.8\,\%).
+
+Our contributions are:
+\begin{itemize}
+  \item a controlled comparison of cross-entropy and ArcFace with 2 to 20 training photos per person, in which only the loss changes, with 3 seeds and a split by person;
+  \item the finding that ArcFace did not help with few photos per person, but helped with 20, and an error analysis by face attributes;
+  \item code and a local demo that compares our model with a ready-made face model.
+\end{itemize}
