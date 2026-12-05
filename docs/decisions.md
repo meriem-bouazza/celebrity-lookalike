@@ -480,7 +480,7 @@ Template:
   - A model with a clear license (for example trained on a dataset with consent): we found none that is as easy to use, and it would mean new work right before the KI-Con.
 - Risks:
   - The weights have no written license. If someone asks, we can only point to MIT for the code and to research use.
-  - VGGFace2 was withdrawn. If the KI-Con or the professor do not want withdrawn data, we switch the demo to our own model (`data/gallery/ours.npz`, one click in the app).
+  - VGGFace2 was withdrawn. If the KI-Con or the professor do not want withdrawn data, we switch the demo to our own model (`data/gallery/ours.npz`, one click in the app). Since #106 the demo shows both models side by side, so this now needs a small change in `app/app.py`.
   - No commercial use and no online service with this model.
 - Who: Melina
 
