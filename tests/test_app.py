@@ -14,6 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 import app  # noqa: E402
 
 from whoisit import score_distribution  # noqa: E402
+from whoisit.data.align import TEMPLATE_112, load_image  # noqa: E402
+from whoisit.data.preprocess import LANDMARK_COLUMNS  # noqa: E402
 from whoisit.gallery import embed_pretrained, load_pretrained  # noqa: E402
 
 
@@ -136,11 +138,12 @@ def write_originals(folder):
     for path, size in originals.items():
         (folder / path).parent.mkdir(parents=True, exist_ok=True)
         cv2.imwrite(str(folder / path), np.zeros((*size, 3), dtype=np.uint8))
-    rows = ["image_path,identity,source_path",
-            "images/p0.jpg,Ann_A,lfw/Ann_A/a0.jpg",
-            "images/p1.jpg,Ann_A,lfw/Ann_A/a1.jpg",
-            "images/p2.jpg,Bob_B,Bob_B/b.jpg",
-            "images/p3.jpg,Cy_C,Cy_C/missing.jpg"]
+    # only Ann's first photo has its 5 landmarks, as if they were missing for the others
+    rows = ["image_path,identity,source_path," + ",".join(LANDMARK_COLUMNS),
+            "images/p0.jpg,Ann_A,lfw/Ann_A/a0.jpg,10,20,30,20,20,30,12,40,28,40",
+            "images/p1.jpg,Ann_A,lfw/Ann_A/a1.jpg" + "," * 10,
+            "images/p2.jpg,Bob_B,Bob_B/b.jpg" + "," * 10,
+            "images/p3.jpg,Cy_C,Cy_C/missing.jpg" + "," * 10]
     (folder / "meta.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
 
 
@@ -271,11 +274,163 @@ def test_no_meta_csv_means_crops(tmp_path):
     assert app.original_photos(tmp_path) == {}
 
 
-def test_rows_have_the_same_layout_and_show_whole_photos():
-    # the celebrity twin (1 photo) must not be stretched over the full width
-    for label in ["Most similar faces", "Your celebrity twin"]:
-        row = app.result_gallery(label)
-        assert (row.label, row.columns, row.fit_columns, row.object_fit) == (label, 3, False, "contain")
+def fake_matchers(models=("pretrained", "ours"), rows=("Most similar faces", "Your celebrity twin")):
+    # each match returns its model and row as caption, so a test sees which part gets which result
+    return {name: [(label, lambda photo, points=False, name=name, label=label:
+                    [(np.zeros((8, 8, 3), np.uint8), f"1. {name}/{label} · 50 % look-alike")])
+                   for label in rows] for name in models}
+
+
+def fake_you(photo, points):
+    return np.full((8, 8, 3), 255 if points else 0, np.uint8)
+
+
+def event_named(demo, name):
+    [event] = [f for f in demo.fns.values() if getattr(f.fn, "__name__", "") == name]
+    return event
+
+
+def by_id(demo, elem_id):
+    [block] = [b for b in demo.blocks.values() if getattr(b, "elem_id", None) == elem_id]
+    return block
+
+
+def test_demo_follows_design_a():
+    demo = app.build_demo(fake_matchers(), examples=[], you_photo=fake_you)
+    switch = by_id(demo, "model")  # the pill at the top switches the model (design A), no tabs
+    assert isinstance(switch, gr.Radio) and switch.visible is True
+    assert switch.choices == [("Ready-made model", "pretrained"), ("Our model (ArcFace)", "ours")]
+    assert not any(isinstance(b, (gr.Tab, gr.Gallery)) for b in demo.blocks.values())
+    # the upload is the "You" tile until there is a result, then your photo (with points) takes its place
+    assert by_id(demo, "photo").visible is True and by_id(demo, "you").visible is False
+    assert by_id(demo, "new-photo").visible is False and by_id(demo, "new-photo").value == "New Photo"
+    # hidden labels still name the controls for screen readers
+    assert [by_id(demo, i).label for i in ("model", "photo", "you", "twin")] == [
+        "Model", "Your photo", "You", "Your celebrity twin"]
+    # show_label=False hides the label from screen readers too, so the page names them itself
+    assert [by_id(demo, i).alt_text for i in ("you", "twin")] == ["You", "Your celebrity twin"]
+    assert "aria-label" in app.ON_LOAD and "#model" in app.ON_LOAD
+    assert demo.delete_cache == (300, 300)  # Gradio's file cache is still emptied every 5 minutes
+
+
+def test_one_model_needs_no_switch():
+    demo = app.build_demo(fake_matchers(models=("pretrained",)), examples=[], you_photo=fake_you)
+    assert by_id(demo, "model").visible is False
+
+
+def test_find_shows_the_chosen_model_and_switching_needs_no_new_search():
+    demo = app.build_demo(fake_matchers(), examples=[], you_photo=fake_you)
+    find = event_named(demo, "find")
+    out = find.fn("photo.jpg", False, "ours")
+    assert out[by_id(demo, "you")]["visible"] is True and out[by_id(demo, "you")]["value"].max() == 0
+    assert out[by_id(demo, "photo")]["visible"] is False and out[by_id(demo, "new-photo")]["visible"] is True
+    assert "50&nbsp;%" in out[by_id(demo, "badge")] and app.MODEL_COLORS["ours"] in out[by_id(demo, "badge")]
+    assert "ours/Your celebrity twin" in out[by_id(demo, "title")]  # the twin comes from the celebrity row
+    assert "ours/Most similar faces" in out[by_id(demo, "also")]
+    assert "Our model (ArcFace)" in out[by_id(demo, "twin-caption")]
+    show = event_named(demo, "show")  # the pill only shows the other model's stored results
+    found = out[show.inputs[0]]
+    out = show.fn(found, "pretrained")
+    assert "pretrained/Your celebrity twin" in out[by_id(demo, "title")]
+    assert app.MODEL_COLORS["pretrained"] in out[by_id(demo, "badge")]
+    assert "Ready-made model" in show.fn(None, "pretrained")[by_id(demo, "twin-caption")]  # before any search
+
+
+def test_one_row_shows_number_one_as_twin():
+    demo = app.build_demo(fake_matchers(models=("pretrained",), rows=("Your Top 3 Look-Alikes",)),
+                          examples=[], you_photo=fake_you)
+    out = event_named(demo, "find").fn("photo.jpg", False, "pretrained")
+    assert "pretrained/Your Top 3 Look-Alikes" in out[by_id(demo, "title")]
+
+
+def test_points_button_switches_and_redraws():
+    demo = app.build_demo(fake_matchers(), examples=[], you_photo=fake_you)
+    shown, button = event_named(demo, "toggle_points").fn(False)
+    assert shown is True and button["value"] == "Hide Face Points" and button["variant"] == "primary"
+    shown, button = event_named(demo, "toggle_points").fn(True)
+    assert shown is False and button["value"] == "Show Face Points"
+    redraw = event_named(demo, "redraw")
+    found = event_named(demo, "find").fn("photo.jpg", False, "pretrained")[redraw.inputs[0]]
+    assert redraw.fn(found, "photo.jpg", True, "pretrained")[by_id(demo, "you")]["value"].max() == 255
+    assert redraw.fn(None, "photo.jpg", True, "pretrained") == {}  # no result yet: the button only switches
+
+
+def test_new_photo_brings_the_upload_back():
+    demo = app.build_demo(fake_matchers(), examples=[], you_photo=fake_you)
+    out = event_named(demo, "new_photo").fn()
+    assert out[by_id(demo, "photo")] == {"__type__": "update", "value": None, "visible": True}
+    assert out[by_id(demo, "you")]["visible"] is False and out[by_id(demo, "badge")] == ""
+    assert out[event_named(demo, "show").inputs[0]] is None  # the stored results are gone
+
+
+def test_look_alike_list_shows_photo_name_and_percent():
+    image = np.zeros((40, 30, 3), np.uint8)
+    out = app.look_alike_list([(image, "2. <i>Bob · 61 % look-alike"), (image, "3. Cy (0.40)")], "#C2410C")
+    assert out.count('src="data:image/jpeg;base64,') == 2
+    assert "&lt;i&gt;Bob" in out and "61&nbsp;%" in out and 'width="56" height="56"' in out and "#C2410C" in out
+    assert "Cy (0.40)" in out
+    assert app.look_alike_list([], "#C2410C") == ""
+
+
+def test_face_off_one_row_and_two_rows():
+    a, b, c, d = (np.full((4, 4, 3), i, np.uint8) for i in range(4))
+    top3 = [(a, "1. Ann A · 72 % look-alike"), (b, "2. Bob B · 60 % look-alike"), (c, "3. Cy C · 51 % look-alike")]
+    twin, badge, title, also = app.face_off([top3], "#2266C4")
+    assert twin is a and "72&nbsp;%" in badge and "#2266C4" in badge and "Ann A" in title and "<h1" in title
+    assert also == top3[1:]
+    twin, badge, title, also = app.face_off([top3, [(d, "1. Dee D · 64 % look-alike")]], "#2266C4")
+    assert twin is d and "64&nbsp;%" in badge and "Dee D" in title and also == top3
+
+
+def test_face_off_raw_score_and_escaping():
+    image = np.zeros((4, 4, 3), np.uint8)
+    _, badge, title, _ = app.face_off([[(image, "1. <b>Ann (0.41)")]], "#2266C4")
+    assert badge == ""  # no scale file: no % circle, the raw score stays in the name
+    assert "&lt;b&gt;Ann (0.41)" in title
+
+
+def test_draw_points_marks_the_five_points_and_keeps_input():
+    image = np.zeros((100, 100, 3), np.uint8)
+    points = np.array([[30, 40], [70, 40], [50, 55], [35, 75], [65, 75]], dtype=float)
+    marked = app.draw_points(image, points, "#2266C4")
+    assert image.max() == 0  # the input is not changed
+    assert marked.shape == image.shape
+    for x, y in points.astype(int):
+        assert tuple(marked[y, x]) == (0x22, 0x66, 0xC4)
+    assert tuple(marked[3, 3]) == (0, 0, 0)  # far from the face: untouched
+
+
+def test_photo_points_from_meta_or_template(tmp_path, monkeypatch):
+    write_gallery(tmp_path)
+    write_originals(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    originals = app.original_photos(tmp_path, (Path("."), tmp_path / "raw"))
+    image, points = app.show_photo("images/p0.jpg", tmp_path, originals)
+    assert image.shape == (250, 250, 3)
+    assert points.tolist() == [[10, 20], [30, 20], [20, 30], [12, 40], [28, 40]]
+    assert app.show_photo("images/p2.jpg", tmp_path, originals)[1] is None  # original without landmarks
+    image, points = app.show_photo("images/p3.jpg", tmp_path, originals)  # the crop: points of the template
+    assert image.shape == (112, 112, 3) and np.allclose(points, TEMPLATE_112)
+
+
+def test_match_draws_points_only_when_asked(tmp_path, fake_model, monkeypatch):
+    write_gallery(tmp_path)
+    monkeypatch.setattr(app, "aligned_face", lambda photo, device: np.zeros((112, 112, 3), dtype=np.uint8))
+    match = app.make_match(gallery_dir=tmp_path, aligned_dir=tmp_path)
+    plain, marked = match("photo.jpg"), match("photo.jpg", points=True)
+    assert [caption for _, caption in plain] == [caption for _, caption in marked]
+    assert all(not np.array_equal(p, m) for (p, _), (m, _) in zip(plain, marked))
+
+
+def test_your_photo_with_and_without_points(monkeypatch, lfw_people):
+    path = str(next(iter(lfw_people.values()))[0])
+    plain = load_image(path)
+    points = np.array([[90, 100], [150, 100], [120, 130], [95, 160], [145, 160]], dtype=float)
+    monkeypatch.setattr(app, "detected", lambda photo, device: (None, points))
+    assert np.array_equal(app.your_photo(path, False), plain)
+    assert not np.array_equal(app.your_photo(path, True), plain)
+    monkeypatch.setattr(app, "detected", lambda photo, device: None)  # no face: the photo without points
+    assert np.array_equal(app.your_photo(path, True), plain)
 
 
 def fake_matchers(models=("pretrained", "ours"), rows=("Most similar faces", "Your celebrity twin")):
