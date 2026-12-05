@@ -117,6 +117,12 @@ python -m whoisit.score_distribution
 
 The demo then shows "Name · 59 % look-alike" for each look-alike: 0 % = the median of two strangers, 100 % = the 90th percentile of two photos of the same person ("two very similar photos of the same person"), in between on a straight line, and clipped to 0 to 100. We use the 90th percentile and not the median, because with the median the top matches of our model were all 100 %. In both rows the score of a person is the cosine similarity of your photo with their best single gallery photo. Both rows use one scale per model, the scale of the big gallery (`data/gallery/big/<model>_scale.json`, or `--big-gallery-dir`), so the same gallery photo shows the same % in both rows. The celeb scale files are still written (and are in the table), but the demo does not use them. Without the big gallery's scale file, the demo shows the raw score, like before. The matching does not change. The scale is a guide, not a probability: the medians come from pairs of gallery photos, and your photo is not a gallery photo.
 
+7. Check with celebrity photos that are not in the gallery (#104): for each person in the celebrity gallery, up to 5 photos from `data/celeb_raw/` that are in no gallery go through the same steps as in the demo (alignment, embedding, best photo per person). This gives Top 1, Top 5 and MRR for both models and both galleries in `results/tables/celeb_check.csv`. It needs both galleries and our checkpoint:
+
+```
+python -m whoisit.celeb_check
+```
+
 Add `--device cuda` to use the GPU. The split by person is made with `python -m whoisit.data.splits`.
 
 ## Status
