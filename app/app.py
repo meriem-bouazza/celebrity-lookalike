@@ -3,8 +3,10 @@
 Runs only locally (127.0.0.1, share=False, analytics off) and stores no visitor images:
 the uploaded photo is deleted when the next photo comes in, run history in the browser is off,
 and Gradio's file cache deletes files older than 5 minutes every 5 minutes.
-The camera starts only after a click. Both models are shown side by side, each with its look-alikes ranked
-best first ("1. ...", #106).
+The camera starts only after a click. Each model has its own tab (design A, "face-off"): your photo next to your
+celebrity twin with the look-alike % in a circle between them, the twin's name below, then the other look-alikes,
+ranked best first ("1. ...", #106). "Show Face Points" draws the 5 points MTCNN found (eyes, nose, mouth corners)
+on your photo and on the look-alikes' photos.
 
 Usage (the gallery must exist, see README "Run"):
     python app/app.py
@@ -55,19 +57,111 @@ UPLOAD_DIR = Path(get_upload_folder())  # where Gradio stores visitor photos; on
 # preprocess.py keeps source_path as it got it: relative to the start folder (LFW) or to its --image-root
 # (data/celeb_raw for the celebrity photos). The root is not saved, so we try these folders in this order.
 ORIGINAL_ROOTS = (Path("."), Path("data/celeb_raw"))
-# Gradio cuts long captions to "1. Lance Arm..." and makes every gallery at least 450 px high, so the two rows
-# do not fit on one screen (#106). The class names are internals of Gradio 6.30 (pinned in requirements.txt).
+# Design A ("face-off"): white page, Instrument Serif for the big words, grey photo tiles, black pills.
+# The class names below the "Gradio" line are internals of Gradio 6.30 (pinned in requirements.txt).
 CSS = """
-.caption-label { white-space: normal !important; max-width: none !important; left: var(--block-label-margin); }
-.grid-wrap.fixed-height { min-height: 0 !important; max-height: none !important; }
+:root { color-scheme: light; }
+.gradio-container { background: #FFFFFF !important; color: #111111; max-width: 1280px !important; }
+.la-header { align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.la-header > * { flex: none !important; width: auto !important; min-width: 0 !important; }
+.brand { font-family: 'Instrument Serif', serif; font-style: italic; font-size: 34px; line-height: 1.2; }
+.note, .figcap, .footnote { font-size: 14px; color: #555555; }
+.figcap { display: flex; justify-content: space-between; align-items: center; font-size: 15px; gap: 12px; }
+.toolbar { justify-content: flex-end; margin-bottom: -8px; }
+.faceoff { position: relative; gap: 16px !important; flex-wrap: nowrap !important; }
+.faceoff > .column { min-width: 0 !important; gap: 12px !important; }
+.score-badge { position: absolute !important; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 10;
+  width: auto !important; min-width: 0 !important; flex: none !important; pointer-events: none; }
+.score-circle { width: 200px; height: 200px; border-radius: 50%; background: #FFFFFF; border: 1px solid #111111;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.score-circle .pct { font-family: 'Instrument Serif', serif; font-size: 84px; line-height: 0.9; }
+.kicker { font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: #555555; }
+.result-row { border-top: 1px solid #111111; padding-top: 24px; margin-top: 16px; gap: 32px !important;
+  align-items: flex-end; flex-wrap: wrap; }
+.result-row > * { flex: 1 1 420px !important; }
+.lead { font-size: 14px; color: #555555; }
+.twin-name { font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 88px; line-height: 0.95;
+  letter-spacing: -1px; margin: 6px 0 0; color: #111111; text-wrap: balance; overflow-wrap: anywhere; }
+.also-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+.also-item { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.also-item img { flex: none; width: 56px; height: 56px; object-fit: cover; background: #EDEDED; }
+.also-item b { display: block; font-weight: 600; font-size: 15px; color: #111111; overflow-wrap: anywhere; }
+.also-item span { font-size: 14px; font-variant-numeric: tabular-nums; }
+/* Gradio */
+.gradio-container { margin: 0 auto !important; }
+.html-container { padding: 0 !important; }
+.tile { background: #EDEDED !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+.tile .image-frame img, .tile img { object-fit: contain; }
+.model-pill { flex: none !important; width: auto !important; border: 1px solid #111111 !important;
+  border-radius: 999px !important; padding: 4px !important; background: transparent !important; }
+.model-pill .wrap { gap: 0 !important; flex-wrap: nowrap !important; }
+.model-pill label { min-height: 44px; padding: 0 22px !important; border: 0 !important; border-radius: 999px !important;
+  background: transparent !important; box-shadow: none !important; font-weight: 600; font-size: 15px;
+  color: #111111 !important; cursor: pointer; }
+.model-pill label.selected { background: #111111 !important; color: #FFFFFF !important; }
+.model-pill label.selected * { color: #FFFFFF !important; }
+/* hidden, but still reachable with Tab and the arrow keys */
+.model-pill input[type=radio] { position: absolute !important; opacity: 0 !important; width: 1px !important;
+  height: 1px !important; margin: 0 !important; pointer-events: none; }
+.model-pill label:not(.selected):hover, .points-button:not(.primary):hover { background: #F2F2F2 !important; }
+.points-button.primary:hover { background: #333333 !important; }
+.link-button:hover { color: #555555 !important; }
+.model-pill label:focus-within, .points-button:focus-visible, .link-button:focus-visible,
+.find-button:focus-visible { outline: 2px solid #111111 !important; outline-offset: 2px !important; }
+.points-button { flex: none !important; border: 1px solid #111111 !important; border-radius: 999px !important;
+  background: transparent !important; color: #111111 !important; min-height: 44px; padding: 0 20px !important;
+  font-weight: 600; font-size: 15px; }
+.points-button.primary { background: #111111 !important; color: #FFFFFF !important; }
+.link-button { flex: none !important; min-width: 0 !important; width: auto !important; padding: 0 !important;
+  border: 0 !important; background: transparent !important; box-shadow: none !important; color: #111111 !important;
+  text-decoration: underline; font-size: 15px !important; font-weight: 400 !important; }
+.find-button { border-radius: 999px !important; min-height: 48px; font-size: 16px !important; }
+@media (max-width: 640px) {
+  .score-circle { width: 104px; height: 104px; }
+  .score-circle .pct { font-size: 40px; }
+  .twin-name { font-size: 48px; }
+  .also-grid { grid-template-columns: minmax(0, 1fr); }
+}
 """
+FONTS = ('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+         '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap">')
+THEME = gr.themes.Base(font=[gr.themes.GoogleFont("Inter"), "system-ui", "sans-serif"]).set(
+    button_primary_background_fill="#111111", button_primary_background_fill_hover="#333333",
+    button_primary_text_color="#FFFFFF")
+# design A is white, also when the system is dark; screen readers read the result out when it comes in
+ON_LOAD = ("() => { document.body.classList.remove('dark');"
+           " document.getElementById('title')?.setAttribute('aria-live', 'polite');"
+           " document.querySelector('#model')?.setAttribute('aria-label', 'Model'); }")
+START_TITLE = '<span class="lead">Upload or take a photo</span><h1 class="twin-name">Who is your twin?</h1>'
+LIVE_TITLE = '<span class="lead">Live camera</span><h1 class="twin-name">Look into the camera</h1>'
+# Gradio's webcam needs two clicks of its own (access, then record); the Live Camera button does both
+# It waits up to a minute, because the record button only comes once the visitor has allowed the camera.
+START_CAMERA = """async () => {
+  const live = document.querySelector('#live');
+  if (!live || !live.offsetParent) return;  // the button just stopped the camera
+  const find = (pick) => new Promise((done) => {
+    const started = Date.now();
+    const timer = setInterval(() => {
+      const button = pick();
+      if (button || Date.now() - started > 60000) { clearInterval(timer); done(button); }
+    }, 100);
+  });
+  (await find(() => [...live.querySelectorAll('button')].find((b) => b.className.split(' ').every(
+    (c) => !['upload-container', 'capture-button'].includes(c)))))?.click();
+  (await find(() => live.querySelector('.capture-button')))?.click();
+}"""
+NO_FACE_TITLE = '<span class="lead">No face found</span><h1 class="twin-name">Look straight into the camera</h1>'
 # The aligned face of the photo on screen. Its file is kept, because Gradio sends the same path again
 # when the button is pressed again; it is deleted as soon as the next photo comes in.
-last_face: dict[str, np.ndarray | None] = {}
+last_face: dict[str, tuple[np.ndarray, np.ndarray] | None] = {}
 
 
-def detected(photo_path: str, device: str) -> tuple[np.ndarray, np.ndarray] | None:
-    """(Aligned 112 x 112 face, its 5 landmarks in the photo) of the largest face, or None if there is none."""
+def detected(photo_path: str | np.ndarray, device: str) -> tuple[np.ndarray, np.ndarray] | None:
+    """(Aligned 112 x 112 face, its 5 landmarks in the photo) of the largest face, or None if there is none.
+    A live camera frame comes as an RGB array; it is neither kept nor written to disk."""
+    if isinstance(photo_path, np.ndarray):
+        face = detect_largest_face(photo_path, device=device)
+        return None if face is None else (align_face(photo_path, face[0]), face[0])
     if photo_path not in last_face:
         for old_path in last_face:
             if Path(old_path).resolve().is_relative_to(UPLOAD_DIR.resolve()):
@@ -157,9 +251,13 @@ def make_match(model_name: str = "pretrained", device: str = "cpu", gallery_dir:
             raise gr.Error("No face found. Look straight into the camera and try again.")
         query = embed(model, face[None], device)[0]
         people = top_people(query, gallery["embeddings"], gallery["identities"], k)
-        return [(show_photo(gallery["image_paths"][i], aligned_dir, originals),
-                 f"{rank}. {caption(name, score, scale)}")  # "1. ..." is the best match (#106)
-                for rank, (name, score, i) in enumerate(people, start=1)]
+        results = []
+        for rank, (name, score, i) in enumerate(people, start=1):
+            image, landmarks = show_photo(gallery["image_paths"][i], aligned_dir, originals)
+            if points and landmarks is not None:
+                image = draw_points(image, landmarks, MODEL_COLORS.get(model_name, YOU_COLOR))
+            results.append((image, f"{rank}. {caption(name, score, scale)}"))  # "1. ..." is the best match (#106)
+        return results
 
     return match
 
@@ -273,7 +371,7 @@ def build_demo(matchers: dict[str, list[tuple[str, object]]], examples: list[str
 
     def redraw(found, photo, points, model):
         if found is None or photo is None:  # no result yet: the button only switches
-            return {}
+            return {state: gr.skip()}  # Gradio rejects an empty {}
         return find(photo, points, model)
 
     def new_photo():
@@ -281,22 +379,45 @@ def build_demo(matchers: dict[str, list[tuple[str, object]]], examples: list[str
                 start: gr.update(visible=True), new_photo_button: gr.update(visible=False), twin: None, badge: "",
                 title: START_TITLE, also_html: ""}
 
+    def toggle_live(on):
+        on = not on
+        return {**new_photo(), live_on: on, live_cam: gr.update(value=None, visible=on),
+                upload: gr.update(value=None, visible=not on), start: gr.update(visible=not on),
+                live_button: gr.update(value="Stop Live Camera" if on else "Live Camera",
+                                       variant="primary" if on else "secondary"),
+                title: LIVE_TITLE if on else START_TITLE}
+
+    def live(frame, points, model):
+        if frame is None:
+            return {state: gr.skip()}
+        try:
+            found = {name: [match(frame, points=points) for _, match in rows] for name, rows in matchers.items()}
+        except gr.Error:  # no face in this frame: a hint, and the last result stays
+            return {title: NO_FACE_TITLE}
+        return {state: found, **show(found, model)}
+
     first = next(iter(matchers))
     with gr.Blocks(title="Celebrity Look-Alike", delete_cache=(300, 300)) as demo:
         state = gr.State(None)  # model name -> rows of results of the last search
         points = gr.State(False)
+        live_on = gr.State(False)
         with gr.Row(elem_classes="la-header"):
             gr.HTML('<span class="brand">Look-Alike</span>', container=False, padding=False)
             model = gr.Radio([(MODEL_LABELS[name], name) for name in matchers], value=first, label="Model", elem_id="model",
                              show_label=False, container=False, elem_classes="model-pill", visible=len(matchers) > 1)
             gr.HTML('<span class="note">Your photo is not saved</span>', container=False, padding=False)
         with gr.Row(elem_classes="toolbar"):
+            live_button = gr.Button("Live Camera", variant="secondary", elem_id="live-button",
+                                    elem_classes="points-button", scale=0, min_width=200)
             points_button = gr.Button("Show Face Points", variant="secondary", elem_classes="points-button",
                                       scale=0, min_width=200)
         with gr.Row(elem_classes="faceoff"):
             with gr.Column():
                 upload = gr.Image(sources=["upload", "webcam"], type="filepath", label="Your photo", show_label=False,
                                   height=440, elem_id="photo", elem_classes="tile")
+                # numpy, not filepath: a frame stays in memory and is never written to disk
+                live_cam = gr.Image(sources=["webcam"], streaming=True, type="numpy", label="Live camera",
+                                    show_label=False, height=440, elem_id="live", elem_classes="tile", visible=False)
                 you_tile = gr.Image(label="You", alt_text="You", show_label=False, interactive=False, container=False, buttons=[], height=440,
                                     elem_id="you", elem_classes="tile", visible=False)
                 with gr.Row(elem_classes="figcap"):
@@ -324,34 +445,10 @@ def build_demo(matchers: dict[str, list[tuple[str, object]]], examples: list[str
         points_button.click(toggle_points, points, [points, points_button]).then(
             redraw, [state, upload, points, model], results)
         new_photo_button.click(new_photo, None, results)
-    return demo
-
-
-def build_demo(matchers: dict[str, list[tuple[str, object]]], examples: list[str]) -> gr.Blocks:
-    """The photo on the left, next to it one column per model with its ranked look-alikes for every row (#106)."""
-
-    def find(photo):
-        results = [match(photo) for rows in matchers.values() for _, match in rows]  # same order as the galleries
-        return results[0] if len(results) == 1 else tuple(results)  # Gradio wants a single value for one output
-
-    with gr.Blocks(title="Celebrity Look-Alike", delete_cache=(300, 300)) as demo:
-        gr.Markdown("# Celebrity Look-Alike\n0 % = like two random strangers, 100 % = like two very similar photos "
-                    "of the same person. Your photo is not saved. It is deleted when the next photo comes in, "
-                    "at the latest after 10 minutes.")
-        with gr.Row():
-            with gr.Column(scale=2):  # narrower than a model, so the look-alikes are big enough on a laptop screen
-                photo = gr.Image(sources=["upload", "webcam"], type="filepath", label="Your Photo")
-                find_button = gr.Button("Find My Look-Alikes", variant="primary")
-                clear_button = gr.ClearButton(photo)
-                if examples:
-                    gr.Examples(examples, inputs=photo)
-            galleries = []
-            for name, rows in matchers.items():
-                with gr.Column(scale=3):
-                    gr.Markdown(f"### {MODEL_LABELS[name]}")
-                    galleries += [result_gallery(label) for label, _ in rows]
-        clear_button.add(galleries)
-        find_button.click(find, photo, galleries)
+        live_button.click(toggle_live, live_on, results + [live_on, live_cam, live_button]).then(None, js=START_CAMERA)
+        # always_last: a slow laptop skips frames instead of falling behind
+        live_cam.stream(live, [live_cam, points, model], results, stream_every=1.5, trigger_mode="always_last",
+                        concurrency_limit=1, show_progress="hidden")
     return demo
 
 
@@ -360,9 +457,9 @@ def main() -> None:
     matchers = make_rows(args)
     if "pretrained" not in matchers:  # without it the ready-made column is missing; with no gallery every search fails
         raise SystemExit(f"No gallery found: {args.gallery_dir / 'pretrained.npz'} is missing. Build it first (README \"Run\").")
-    demo = build_demo(matchers, example_photos())
+    demo = build_demo(matchers, example_photos(), you_photo=lambda photo, points: your_photo(photo, points, args.device))
     demo.launch(server_name="127.0.0.1", share=False, run_history=False,  # Gradio would keep every photo in the browser
-                css=CSS)
+                css=CSS, theme=THEME, head=FONTS, js=ON_LOAD)
 
 
 if __name__ == "__main__":
