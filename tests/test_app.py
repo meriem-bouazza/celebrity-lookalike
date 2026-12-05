@@ -361,7 +361,8 @@ def test_points_button_switches_and_redraws():
     redraw = event_named(demo, "redraw")
     found = event_named(demo, "find").fn("photo.jpg", False, "pretrained")[redraw.inputs[0]]
     assert redraw.fn(found, "photo.jpg", True, "pretrained")[by_id(demo, "you")]["value"].max() == 255
-    assert redraw.fn(None, "photo.jpg", True, "pretrained") == {}  # no result yet: the button only switches
+    # no result yet: the button only switches. Gradio rejects an empty {}, so it skips the outputs
+    assert redraw.fn(None, "photo.jpg", True, "pretrained") == {redraw.inputs[0]: gr.skip()}
 
 
 def test_new_photo_brings_the_upload_back():
@@ -396,7 +397,7 @@ def test_live_frames_refresh_the_result_and_hint_without_a_face():
     frame = np.zeros((8, 8, 3), np.uint8)
     out = stream.fn(frame, False, "ours")
     assert "ours/Your celebrity twin" in out[by_id(demo, "title")] and "50&nbsp;%" in out[by_id(demo, "badge")]
-    assert stream.fn(None, False, "ours") == {}
+    assert list(stream.fn(None, False, "ours").values()) == [gr.skip()]  # no frame yet: nothing changes
 
     def no_face(photo, points=False):
         raise gr.Error("No face found.")

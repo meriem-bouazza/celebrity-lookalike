@@ -135,6 +135,7 @@ ON_LOAD = ("() => { document.body.classList.remove('dark');"
 START_TITLE = '<span class="lead">Upload or take a photo</span><h1 class="twin-name">Who is your twin?</h1>'
 LIVE_TITLE = '<span class="lead">Live camera</span><h1 class="twin-name">Look into the camera</h1>'
 # Gradio's webcam needs two clicks of its own (access, then record); the Live Camera button does both
+# It waits up to a minute, because the record button only comes once the visitor has allowed the camera.
 START_CAMERA = """async () => {
   const live = document.querySelector('#live');
   if (!live || !live.offsetParent) return;  // the button just stopped the camera
@@ -142,7 +143,7 @@ START_CAMERA = """async () => {
     const started = Date.now();
     const timer = setInterval(() => {
       const button = pick();
-      if (button || Date.now() - started > 5000) { clearInterval(timer); done(button); }
+      if (button || Date.now() - started > 60000) { clearInterval(timer); done(button); }
     }, 100);
   });
   (await find(() => [...live.querySelectorAll('button')].find((b) => b.className.split(' ').every(
@@ -370,7 +371,7 @@ def build_demo(matchers: dict[str, list[tuple[str, object]]], examples: list[str
 
     def redraw(found, photo, points, model):
         if found is None or photo is None:  # no result yet: the button only switches
-            return {}
+            return {state: gr.skip()}  # Gradio rejects an empty {}
         return find(photo, points, model)
 
     def new_photo():
@@ -388,7 +389,7 @@ def build_demo(matchers: dict[str, list[tuple[str, object]]], examples: list[str
 
     def live(frame, points, model):
         if frame is None:
-            return {}
+            return {state: gr.skip()}
         try:
             found = {name: [match(frame, points=points) for _, match in rows] for name, rows in matchers.items()}
         except gr.Error:  # no face in this frame: a hint, and the last result stays
