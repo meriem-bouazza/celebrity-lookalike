@@ -433,6 +433,51 @@ def test_your_photo_with_and_without_points(monkeypatch, lfw_people):
     assert np.array_equal(app.your_photo(path, True), plain)
 
 
+def fake_matchers(models=("pretrained", "ours"), rows=("Most similar faces", "Your celebrity twin")):
+    # each match returns its model and row as caption, so a test sees which gallery gets which result
+    return {name: [(label, lambda photo, name=name, label=label: [(np.zeros((8, 8, 3), np.uint8), f"{name}/{label}")])
+                   for label in rows] for name in models}
+
+
+def find_event(demo):
+    [event] = [f for f in demo.fns.values() if getattr(f.fn, "__name__", "") == "find"]
+    return event
+
+
+def test_demo_shows_both_models_side_by_side():
+    demo = app.build_demo(fake_matchers(), examples=[])
+    headings = [b for b in demo.blocks.values() if isinstance(b, gr.Markdown) and b.value.startswith("### ")]
+    assert [h.value for h in headings] == ["### Ready-made model", "### Our model (ArcFace)"]
+    # the two model columns are next to each other in one row (#106)
+    assert isinstance(headings[0].parent.parent, gr.Row)
+    assert headings[0].parent.parent is headings[1].parent.parent
+    # each model has its own list for both rows of #87
+    for heading in headings:
+        assert [b.label for b in heading.parent.children if isinstance(b, gr.Gallery)] == [
+            "Most similar faces", "Your celebrity twin"]
+    assert not any(isinstance(b, gr.Radio) for b in demo.blocks.values())  # no model switch any more
+    assert demo.delete_cache == (300, 300)  # Gradio's file cache is still emptied every 5 minutes
+
+
+def test_find_button_fills_every_gallery_with_its_model_and_row():
+    demo = app.build_demo(fake_matchers(), examples=[])
+    event = find_event(demo)
+    assert [type(component) for component in event.inputs] == [gr.Image]
+    model_of = {f"### {label}": name for name, label in app.MODEL_LABELS.items()}
+    results = event.fn("photo.jpg")
+    assert len(results) == len(event.outputs) == 4
+    for gallery, result in zip(event.outputs, results):
+        assert result[0][1] == f"{model_of[gallery.parent.children[0].value]}/{gallery.label}"
+
+
+def test_one_gallery_gets_a_single_value():
+    # with one output Gradio wants the value itself, not a tuple of one
+    demo = app.build_demo(fake_matchers(models=("pretrained",), rows=("Your Top 3 Look-Alikes",)), examples=[])
+    result = find_event(demo).fn("photo.jpg")
+    assert isinstance(result, list)
+    assert result[0][1] == "pretrained/Your Top 3 Look-Alikes"
+
+
 def test_examples_are_lfw_people_outside_the_gallery(tmp_path):
     photos = {"A_A": 1, "B_B": 2, "C_C": 1, "D_D": 1}
     rows = ["image_path,identity"]

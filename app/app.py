@@ -3,10 +3,8 @@
 Runs only locally (127.0.0.1, share=False, analytics off) and stores no visitor images:
 the uploaded photo is deleted when the next photo comes in, run history in the browser is off,
 and Gradio's file cache deletes files older than 5 minutes every 5 minutes.
-The camera starts only after a click. Each model has its own tab (design A, "face-off"): your photo next to your
-celebrity twin with the look-alike % in a circle between them, the twin's name below, then the other look-alikes,
-ranked best first ("1. ...", #106). "Show Face Points" draws the 5 points MTCNN found (eyes, nose, mouth corners)
-on your photo and on the look-alikes' photos.
+The camera starts only after a click. Both models are shown side by side, each with its look-alikes ranked
+best first ("1. ...", #106).
 
 Usage (the gallery must exist, see README "Run"):
     python app/app.py
@@ -57,85 +55,15 @@ UPLOAD_DIR = Path(get_upload_folder())  # where Gradio stores visitor photos; on
 # preprocess.py keeps source_path as it got it: relative to the start folder (LFW) or to its --image-root
 # (data/celeb_raw for the celebrity photos). The root is not saved, so we try these folders in this order.
 ORIGINAL_ROOTS = (Path("."), Path("data/celeb_raw"))
-# Design A ("face-off"): white page, Instrument Serif for the big words, grey photo tiles, black pills.
-# The class names below the "Gradio" line are internals of Gradio 6.30 (pinned in requirements.txt).
+# Gradio cuts long captions to "1. Lance Arm..." and makes every gallery at least 450 px high, so the two rows
+# do not fit on one screen (#106). The class names are internals of Gradio 6.30 (pinned in requirements.txt).
 CSS = """
-:root { color-scheme: light; }
-.gradio-container { background: #FFFFFF !important; color: #111111; max-width: 1280px !important; }
-.la-header { align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
-.la-header > * { flex: none !important; width: auto !important; min-width: 0 !important; }
-.brand { font-family: 'Instrument Serif', serif; font-style: italic; font-size: 34px; line-height: 1.2; }
-.note, .figcap, .footnote { font-size: 14px; color: #555555; }
-.figcap { display: flex; justify-content: space-between; align-items: center; font-size: 15px; gap: 12px; }
-.toolbar { justify-content: flex-end; margin-bottom: -8px; }
-.faceoff { position: relative; gap: 16px !important; flex-wrap: nowrap !important; }
-.faceoff > .column { min-width: 0 !important; gap: 12px !important; }
-.score-badge { position: absolute !important; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 10;
-  width: auto !important; min-width: 0 !important; flex: none !important; pointer-events: none; }
-.score-circle { width: 200px; height: 200px; border-radius: 50%; background: #FFFFFF; border: 1px solid #111111;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.score-circle .pct { font-family: 'Instrument Serif', serif; font-size: 84px; line-height: 0.9; }
-.kicker { font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: #555555; }
-.result-row { border-top: 1px solid #111111; padding-top: 24px; margin-top: 16px; gap: 32px !important;
-  align-items: flex-end; flex-wrap: wrap; }
-.result-row > * { flex: 1 1 420px !important; }
-.lead { font-size: 14px; color: #555555; }
-.twin-name { font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 88px; line-height: 0.95;
-  letter-spacing: -1px; margin: 6px 0 0; color: #111111; text-wrap: balance; overflow-wrap: anywhere; }
-.also-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
-.also-item { display: flex; gap: 10px; align-items: center; min-width: 0; }
-.also-item img { flex: none; width: 56px; height: 56px; object-fit: cover; background: #EDEDED; }
-.also-item b { display: block; font-weight: 600; font-size: 15px; color: #111111; overflow-wrap: anywhere; }
-.also-item span { font-size: 14px; font-variant-numeric: tabular-nums; }
-/* Gradio */
-.gradio-container { margin: 0 auto !important; }
-.html-container { padding: 0 !important; }
-.tile { background: #EDEDED !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
-.tile .image-frame img, .tile img { object-fit: contain; }
-.model-pill { flex: none !important; width: auto !important; border: 1px solid #111111 !important;
-  border-radius: 999px !important; padding: 4px !important; background: transparent !important; }
-.model-pill .wrap { gap: 0 !important; flex-wrap: nowrap !important; }
-.model-pill label { min-height: 44px; padding: 0 22px !important; border: 0 !important; border-radius: 999px !important;
-  background: transparent !important; box-shadow: none !important; font-weight: 600; font-size: 15px;
-  color: #111111 !important; cursor: pointer; }
-.model-pill label.selected { background: #111111 !important; color: #FFFFFF !important; }
-.model-pill label.selected * { color: #FFFFFF !important; }
-/* hidden, but still reachable with Tab and the arrow keys */
-.model-pill input[type=radio] { position: absolute !important; opacity: 0 !important; width: 1px !important;
-  height: 1px !important; margin: 0 !important; pointer-events: none; }
-.model-pill label:not(.selected):hover, .points-button:not(.primary):hover { background: #F2F2F2 !important; }
-.points-button.primary:hover { background: #333333 !important; }
-.link-button:hover { color: #555555 !important; }
-.model-pill label:focus-within, .points-button:focus-visible, .link-button:focus-visible,
-.find-button:focus-visible { outline: 2px solid #111111 !important; outline-offset: 2px !important; }
-.points-button { flex: none !important; border: 1px solid #111111 !important; border-radius: 999px !important;
-  background: transparent !important; color: #111111 !important; min-height: 44px; padding: 0 20px !important;
-  font-weight: 600; font-size: 15px; }
-.points-button.primary { background: #111111 !important; color: #FFFFFF !important; }
-.link-button { flex: none !important; min-width: 0 !important; width: auto !important; padding: 0 !important;
-  border: 0 !important; background: transparent !important; box-shadow: none !important; color: #111111 !important;
-  text-decoration: underline; font-size: 15px !important; font-weight: 400 !important; }
-.find-button { border-radius: 999px !important; min-height: 48px; font-size: 16px !important; }
-@media (max-width: 640px) {
-  .score-circle { width: 104px; height: 104px; }
-  .score-circle .pct { font-size: 40px; }
-  .twin-name { font-size: 48px; }
-  .also-grid { grid-template-columns: minmax(0, 1fr); }
-}
+.caption-label { white-space: normal !important; max-width: none !important; left: var(--block-label-margin); }
+.grid-wrap.fixed-height { min-height: 0 !important; max-height: none !important; }
 """
-FONTS = ('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
-         '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap">')
-THEME = gr.themes.Base(font=[gr.themes.GoogleFont("Inter"), "system-ui", "sans-serif"]).set(
-    button_primary_background_fill="#111111", button_primary_background_fill_hover="#333333",
-    button_primary_text_color="#FFFFFF")
-# design A is white, also when the system is dark; screen readers read the result out when it comes in
-ON_LOAD = ("() => { document.body.classList.remove('dark');"
-           " document.getElementById('title')?.setAttribute('aria-live', 'polite');"
-           " document.querySelector('#model')?.setAttribute('aria-label', 'Model'); }")
-START_TITLE = '<span class="lead">Upload or take a photo</span><h1 class="twin-name">Who is your twin?</h1>'
 # The aligned face of the photo on screen. Its file is kept, because Gradio sends the same path again
 # when the button is pressed again; it is deleted as soon as the next photo comes in.
-last_face: dict[str, tuple[np.ndarray, np.ndarray] | None] = {}
+last_face: dict[str, np.ndarray | None] = {}
 
 
 def detected(photo_path: str, device: str) -> tuple[np.ndarray, np.ndarray] | None:
@@ -229,13 +157,9 @@ def make_match(model_name: str = "pretrained", device: str = "cpu", gallery_dir:
             raise gr.Error("No face found. Look straight into the camera and try again.")
         query = embed(model, face[None], device)[0]
         people = top_people(query, gallery["embeddings"], gallery["identities"], k)
-        results = []
-        for rank, (name, score, i) in enumerate(people, start=1):
-            image, landmarks = show_photo(gallery["image_paths"][i], aligned_dir, originals)
-            if points and landmarks is not None:
-                image = draw_points(image, landmarks, MODEL_COLORS.get(model_name, YOU_COLOR))
-            results.append((image, f"{rank}. {caption(name, score, scale)}"))  # "1. ..." is the best match (#106)
-        return results
+        return [(show_photo(gallery["image_paths"][i], aligned_dir, originals),
+                 f"{rank}. {caption(name, score, scale)}")  # "1. ..." is the best match (#106)
+                for rank, (name, score, i) in enumerate(people, start=1)]
 
     return match
 
@@ -403,14 +327,42 @@ def build_demo(matchers: dict[str, list[tuple[str, object]]], examples: list[str
     return demo
 
 
+def build_demo(matchers: dict[str, list[tuple[str, object]]], examples: list[str]) -> gr.Blocks:
+    """The photo on the left, next to it one column per model with its ranked look-alikes for every row (#106)."""
+
+    def find(photo):
+        results = [match(photo) for rows in matchers.values() for _, match in rows]  # same order as the galleries
+        return results[0] if len(results) == 1 else tuple(results)  # Gradio wants a single value for one output
+
+    with gr.Blocks(title="Celebrity Look-Alike", delete_cache=(300, 300)) as demo:
+        gr.Markdown("# Celebrity Look-Alike\n0 % = like two random strangers, 100 % = like two very similar photos "
+                    "of the same person. Your photo is not saved. It is deleted when the next photo comes in, "
+                    "at the latest after 10 minutes.")
+        with gr.Row():
+            with gr.Column(scale=2):  # narrower than a model, so the look-alikes are big enough on a laptop screen
+                photo = gr.Image(sources=["upload", "webcam"], type="filepath", label="Your Photo")
+                find_button = gr.Button("Find My Look-Alikes", variant="primary")
+                clear_button = gr.ClearButton(photo)
+                if examples:
+                    gr.Examples(examples, inputs=photo)
+            galleries = []
+            for name, rows in matchers.items():
+                with gr.Column(scale=3):
+                    gr.Markdown(f"### {MODEL_LABELS[name]}")
+                    galleries += [result_gallery(label) for label, _ in rows]
+        clear_button.add(galleries)
+        find_button.click(find, photo, galleries)
+    return demo
+
+
 def main() -> None:
     args = parse_args()
     matchers = make_rows(args)
     if "pretrained" not in matchers:  # without it the ready-made column is missing; with no gallery every search fails
         raise SystemExit(f"No gallery found: {args.gallery_dir / 'pretrained.npz'} is missing. Build it first (README \"Run\").")
-    demo = build_demo(matchers, example_photos(), you_photo=lambda photo, points: your_photo(photo, points, args.device))
+    demo = build_demo(matchers, example_photos())
     demo.launch(server_name="127.0.0.1", share=False, run_history=False,  # Gradio would keep every photo in the browser
-                css=CSS, theme=THEME, head=FONTS, js=ON_LOAD)
+                css=CSS)
 
 
 if __name__ == "__main__":

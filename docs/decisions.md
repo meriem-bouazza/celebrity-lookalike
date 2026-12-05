@@ -544,3 +544,11 @@ Template:
 - Alternatives: "More similar than X % of pairs of strangers" was right, but the best match was almost always 99.x %. With the same-person median as 100 %, our model showed 100 % for every top match. A scale per gallery gave the same photo different numbers in the two rows.
 - Risks: The numbers only compare within one model, and our model gives other numbers than the ready-made one for the same photo. The scale comes from pairs of gallery photos, not from visitor photos, so it is a guide, not an exact value.
 - Who: Meriem
+
+## 2026-12-05: Check the demo with celebrity photos that are not in the gallery
+- Decision: We check the demo with photos that are not in the gallery, in two ways: automatically with 5 unused photos per person from data/celeb_raw (python -m whoisit.celeb_check), and by hand with one new web photo for each of 10 celebrities. Results in results/tables/celeb_check.csv and results/celeb_check.md (#104).
+- Why: The test numbers use CelebA. We wanted to know if the demo also finds well-known people from new photos, like at the KI-Con.
+- Numbers: Automatic, 589 photos of 119 people (6 without a face). Celebrity gallery: Top 1 96.9 % (ready-made) vs 59.1 % (ours), Top 5 99.0 % vs 78.3 %. Big gallery: Top 1 94.2 % vs 41.9 %, Top 5 98.3 % vs 64.9 %. By hand, 10 web photos: Top 1 in 9/10 (ready-made) vs 5/10 (ours).
+- Alternatives: Only the check by hand. Too few photos to give a number. Only the automatic check. Its photos come from the same sources as the gallery, while web photos are closer to what visitors upload.
+- Risks: The automatic photos are often from the same photo series as the gallery, so Top 1 is probably a bit too high. Two ready-made matches are almost the same photo (cosine ≥ 0.95). One LFW label is probably wrong (Michael_Schumacher_0008). The 10 web photos were chosen by us.
+- Who: Meriem
