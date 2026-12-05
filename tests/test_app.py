@@ -131,6 +131,15 @@ def test_match_keeps_files_outside_upload_folder(match, lfw_people, tmp_path, mo
     assert photo.exists()
 
 
+def test_match_takes_a_live_frame_and_keeps_nothing(match, lfw_people):
+    app.last_face.clear()
+    frame = app.load_image(next(iter(lfw_people.values()))[0])  # a camera frame comes as an RGB array
+    assert len(match(frame)) == 3
+    assert app.last_face == {}  # a frame is never kept or written to disk
+    with pytest.raises(gr.Error):
+        match(np.zeros((200, 200, 3), dtype=np.uint8))
+
+
 def write_originals(folder):
     # meta.csv like preprocess.py writes it: Ann's originals relative to the start folder (like LFW),
     # Bob's relative to a root (like data/celeb_raw), Cy's original is missing
@@ -352,7 +361,8 @@ def test_points_button_switches_and_redraws():
     redraw = event_named(demo, "redraw")
     found = event_named(demo, "find").fn("photo.jpg", False, "pretrained")[redraw.inputs[0]]
     assert redraw.fn(found, "photo.jpg", True, "pretrained")[by_id(demo, "you")]["value"].max() == 255
-    assert redraw.fn(None, "photo.jpg", True, "pretrained") == {}  # no result yet: the button only switches
+    # no result yet: the button only switches. Gradio rejects an empty {}, so it skips the outputs
+    assert redraw.fn(None, "photo.jpg", True, "pretrained") == {redraw.inputs[0]: gr.skip()}
 
 
 def test_new_photo_brings_the_upload_back():
@@ -361,6 +371,39 @@ def test_new_photo_brings_the_upload_back():
     assert out[by_id(demo, "photo")] == {"__type__": "update", "value": None, "visible": True}
     assert out[by_id(demo, "you")]["visible"] is False and out[by_id(demo, "badge")] == ""
     assert out[event_named(demo, "show").inputs[0]] is None  # the stored results are gone
+
+
+def test_live_button_starts_and_stops_the_camera():
+    demo = app.build_demo(fake_matchers(), examples=[], you_photo=fake_you)
+    live = by_id(demo, "live")
+    assert isinstance(live, gr.Image) and live.streaming and live.sources == ["webcam"]
+    assert live.visible is False  # the camera starts only after a click
+    toggle = event_named(demo, "toggle_live")
+    out = toggle.fn(False)
+    assert out[live]["visible"] is True and out[by_id(demo, "photo")]["visible"] is False
+    assert out[by_id(demo, "live-button")]["value"] == "Stop Live Camera"
+    # one click is enough: the page presses Gradio's own webcam and record buttons afterwards
+    assert any(f.js == app.START_CAMERA for f in demo.fns.values())
+    out = toggle.fn(True)
+    assert out[live]["visible"] is False and out[by_id(demo, "photo")]["visible"] is True
+    assert out[by_id(demo, "live-button")]["value"] == "Live Camera"
+    assert out[by_id(demo, "title")] == app.START_TITLE
+
+
+def test_live_frames_refresh_the_result_and_hint_without_a_face():
+    demo = app.build_demo(fake_matchers(), examples=[], you_photo=fake_you)
+    stream = event_named(demo, "live")
+    assert 1 <= stream.stream_every <= 2  # a frame every 1 to 2 seconds
+    frame = np.zeros((8, 8, 3), np.uint8)
+    out = stream.fn(frame, False, "ours")
+    assert "ours/Your celebrity twin" in out[by_id(demo, "title")] and "50&nbsp;%" in out[by_id(demo, "badge")]
+    assert list(stream.fn(None, False, "ours").values()) == [gr.skip()]  # no frame yet: nothing changes
+
+    def no_face(photo, points=False):
+        raise gr.Error("No face found.")
+    demo = app.build_demo({"pretrained": [("Your celebrity twin", no_face)]}, examples=[], you_photo=fake_you)
+    out = event_named(demo, "live").fn(frame, False, "pretrained")  # a hint, not an error
+    assert out == {by_id(demo, "title"): app.NO_FACE_TITLE}
 
 
 def test_look_alike_list_shows_photo_name_and_percent():
@@ -431,51 +474,6 @@ def test_your_photo_with_and_without_points(monkeypatch, lfw_people):
     assert not np.array_equal(app.your_photo(path, True), plain)
     monkeypatch.setattr(app, "detected", lambda photo, device: None)  # no face: the photo without points
     assert np.array_equal(app.your_photo(path, True), plain)
-
-
-def fake_matchers(models=("pretrained", "ours"), rows=("Most similar faces", "Your celebrity twin")):
-    # each match returns its model and row as caption, so a test sees which gallery gets which result
-    return {name: [(label, lambda photo, name=name, label=label: [(np.zeros((8, 8, 3), np.uint8), f"{name}/{label}")])
-                   for label in rows] for name in models}
-
-
-def find_event(demo):
-    [event] = [f for f in demo.fns.values() if getattr(f.fn, "__name__", "") == "find"]
-    return event
-
-
-def test_demo_shows_both_models_side_by_side():
-    demo = app.build_demo(fake_matchers(), examples=[])
-    headings = [b for b in demo.blocks.values() if isinstance(b, gr.Markdown) and b.value.startswith("### ")]
-    assert [h.value for h in headings] == ["### Ready-made model", "### Our model (ArcFace)"]
-    # the two model columns are next to each other in one row (#106)
-    assert isinstance(headings[0].parent.parent, gr.Row)
-    assert headings[0].parent.parent is headings[1].parent.parent
-    # each model has its own list for both rows of #87
-    for heading in headings:
-        assert [b.label for b in heading.parent.children if isinstance(b, gr.Gallery)] == [
-            "Most similar faces", "Your celebrity twin"]
-    assert not any(isinstance(b, gr.Radio) for b in demo.blocks.values())  # no model switch any more
-    assert demo.delete_cache == (300, 300)  # Gradio's file cache is still emptied every 5 minutes
-
-
-def test_find_button_fills_every_gallery_with_its_model_and_row():
-    demo = app.build_demo(fake_matchers(), examples=[])
-    event = find_event(demo)
-    assert [type(component) for component in event.inputs] == [gr.Image]
-    model_of = {f"### {label}": name for name, label in app.MODEL_LABELS.items()}
-    results = event.fn("photo.jpg")
-    assert len(results) == len(event.outputs) == 4
-    for gallery, result in zip(event.outputs, results):
-        assert result[0][1] == f"{model_of[gallery.parent.children[0].value]}/{gallery.label}"
-
-
-def test_one_gallery_gets_a_single_value():
-    # with one output Gradio wants the value itself, not a tuple of one
-    demo = app.build_demo(fake_matchers(models=("pretrained",), rows=("Your Top 3 Look-Alikes",)), examples=[])
-    result = find_event(demo).fn("photo.jpg")
-    assert isinstance(result, list)
-    assert result[0][1] == "pretrained/Your Top 3 Look-Alikes"
 
 
 def test_examples_are_lfw_people_outside_the_gallery(tmp_path):
