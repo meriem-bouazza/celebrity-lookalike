@@ -552,3 +552,11 @@ Template:
 - Alternatives: Only the check by hand. Too few photos to give a number. Only the automatic check. Its photos come from the same sources as the gallery, while web photos are closer to what visitors upload.
 - Risks: The automatic photos are often from the same photo series as the gallery, so Top 1 is probably a bit too high. Two ready-made matches are almost the same photo (cosine ≥ 0.95). One LFW label is probably wrong (Michael_Schumacher_0008). The 10 web photos were chosen by us.
 - Who: Meriem
+
+## 2026-12-06: New demo flow and look for the KI-Con
+- Decision: The demo is two screens: Start (webcam preview, "Take a photo" with a countdown 3 - 2 - 1, upload as second way) and Result (face-off with the % circle, the name, clickable "Also looks like", "Try again"). No live mode. Colors from palette E (mauve and sage) only as accents, texts in simple English, title "Who is it?". The twin and "Also looks like" both come from the 119 celebrities, so the twin always has the highest %. The ready-made model is the default; our model is one click away ("What does our own model say?"). While the photo is checked, the page shows "Looking for your twin …" instead of Gradio's timer (#120, #107).
+- Why: In the browser test visitors did not know what to do, big colored areas drew the eye to empty space, and a list from all 1,747 people could show a higher % than the twin. The live camera froze after the first face, even after three fixes; a photo is safer at the KI-Con on another laptop.
+- Numbers: 285 tests pass. Tested in Edge with a simulated camera and by hand with a real webcam. Firefox not tested yet.
+- Alternatives: Live mode (froze, removed; #118 closed). The twin as the highest % of all 1,747 people: mostly unknown LFW people, less fun. Both models side by side: too much for guests in a few seconds.
+- Risks: The look-alike scale still comes from the big gallery. Without --gallery-dir the page says "well-known celebrities" for LFW people, so at the KI-Con always start with data/gallery/celeb. The webcam and Firefox must be tested on the KI-Con laptop.
+- Who: Meriem

@@ -1,26 +1,35 @@
-"""Gradio demo: webcam or upload -> align -> embedding -> top-3 look-alikes from the LFW gallery.
+"""Gradio demo: webcam or upload -> align -> embedding -> your celebrity twin and three more look-alikes.
 
 Runs only locally (127.0.0.1, share=False, analytics off) and stores no visitor images:
 the uploaded photo is deleted when the next photo comes in, run history in the browser is off,
-and Gradio's file cache deletes files older than 5 minutes every 5 minutes.
-The camera starts only after a click. Each model has its own tab (design A, "face-off"): your photo next to your
-celebrity twin with the look-alike % in a circle between them, the twin's name below, then the other look-alikes,
-ranked best first ("1. ...", #106). "Show Face Points" draws the 5 points MTCNN found (eyes, nose, mouth corners)
-on your photo and on the look-alikes' photos.
+and Gradio's file cache deletes files older than 5 minutes every 5 minutes. A camera photo goes from the
+browser to Python as a data: URI and stays in memory; your photo is shown the same way, so it is never
+written to disk. The page has two screens:
+1. Start: what the demo does and the webcam preview (it starts when the page opens). "Take a photo" counts
+   3 - 2 - 1 on the preview and takes the photo; "or upload a photo" takes a file. Without a face the page stays
+   here with a note.
+2. Result: your photo and your twin side by side, the same size, with the % circle in its own column between
+   them (so it never covers a face); the twin's name and three more look-alikes below. A click on one of them
+   puts that person in the twin's place (and the twin into the list). "Try again" goes back to the start with
+   the camera ready, a small button switches to our own model and back, and "Show face points" draws the
+   5 points MTCNN found (eyes, nose, mouth corners) on your photo and on the look-alikes' photos.
+There is no live mode any more: it froze after it found a face, so the KI-Con uses a photo (#120).
+One search finds the results of both models, so the model button only changes what is shown.
+All visible texts are simple English and are in TEXT below.
 
 Usage (the gallery must exist, see README "Run"):
     python app/app.py
     python app/app.py --device cuda
     python app/app.py --gallery-dir data/gallery/celeb --aligned-dir data/aligned/celeb   # celebrity gallery (#71)
-If data/gallery/big/pretrained.npz exists (#83), the demo shows two rows: the most similar faces from the big
-gallery and the celebrity twin from --gallery-dir (#87). Otherwise one row with the top 3 from --gallery-dir.
+The twin is #1 of --gallery-dir and the other look-alikes are its #2 to #4, so the twin always has the highest %
+(#120). The big gallery (#83, #87) is not shown any more; --big-gallery-dir only gives the look-alike scale.
 "Our model" is shown only when ours.npz exists in every gallery folder the demo uses.
 The look-alikes are shown as their original photos (source_path in <aligned-dir>/meta.csv), because the
 112 x 112 crops look pixelated; if an original is missing, the crop is shown. The matching uses the crops.
-Each look-alike shows "59 % look-alike": 0 % = median score of two strangers, 100 % = 90th percentile of the
+Each look-alike shows a %: 0 % = median score of two strangers, 100 % = 90th percentile of the
 scores of two photos of the same person, from <big-gallery-dir>/<model>_scale.json (python -m whoisit.score_distribution,
-#103). Both rows use this one scale per model, so the same gallery photo shows the same % in both rows. The score of
-a person is always the cosine with their best single photo. Without that file the caption shows the raw score.
+#103). Both galleries use this one scale per model, so the same gallery photo shows the same %. The score of
+a person is always the cosine with their best single photo. Without that file the name shows the raw score.
 Then open http://127.0.0.1:7860 in the browser.
 """
 
@@ -33,7 +42,6 @@ import base64
 import csv
 import html
 import re
-from collections import Counter
 from pathlib import Path
 
 import cv2
@@ -48,109 +56,248 @@ from whoisit import gallery as galleries
 from whoisit.gallery import top_people
 from whoisit.score_distribution import load_scale, look_alike
 
+# Every text the visitor sees, in simple English. {n} is the number of people in a gallery.
+TEXT = {
+    "title": "Who is it?",
+    "not_saved": "Your photo is not saved",
+    # screen 1: start
+    "start_heading": "Which celebrity do you look like?",
+    "start_line": "Look into the camera. An AI compares your face with {n} well-known celebrities and finds your twin.",
+    "camera": "Camera preview",
+    "take_photo": "Take a photo",
+    "upload": "or upload a photo",
+    "no_face": "No face found. Try again with your face in the middle.",
+    "looking": "Looking for your twin …",
+    "no_camera": "The camera is not ready. Allow the camera in the browser, or upload a photo.",
+    # screen 2: result
+    # screen 3: result
+    "you": "You",
+    "twin": "Your twin",
+    "models": {"pretrained": "Ready-made model", "ours": "Our model"},
+    "result_lead": "You look most like",
+    "picked_lead": "You also look like",
+    "also": "Also looks like · tap to swap",
+    "twin_source": "among {n} well-known celebrities",
+    "kicker": "Similar",
+    "try_again": "Try again",
+    "to_ours": "What does our own model say?",
+    "to_pretrained": "Show the ready-made model",
+    "points": "Show face points",
+    "scale": "0&nbsp;% = like two strangers, 100&nbsp;% = like two photos of the same person.",
+    "no_photo_error": "Please take a photo or upload one first.",
+    "no_face_error": "No face found. Try a photo where your face is clear and looks straight ahead.",
+}
+
 # The one setting that switches the model: name -> (load, embed); its gallery is <gallery_dir>/<name>.npz.
 MODELS = galleries.MODELS
-MODEL_LABELS = {"pretrained": "Ready-made model", "ours": "Our model (ArcFace)"}
-MODEL_COLORS = {"pretrained": "#2266C4", "ours": "#C2410C"}  # the % and the look-alikes' face points
-YOU_COLOR = "#111111"  # your face points
+MODEL_LABELS = TEXT["models"]
+# Colors (#120). Contrast of text on its background (WCAG, at least 4.5:1): text on page 13.4 and on white 14.1,
+# muted text on page 6.4 and on white 6.7, white on the button 7.0, % on white 7.0.
+PAGE = "#fbf9fa"
+WHITE = "#ffffff"
+TEXT_COLOR = "#3e2333"
+MUTED = "#6e5563"
+ACCENT = "#7a4a63"  # main buttons and the % numbers
+LINE = "#e6dce1"  # border of the photo areas (decoration)
+SAGE = "#98a77a"  # border of the % circle and of the twin photo (decoration)
+MODEL_COLORS = {"pretrained": ACCENT, "ours": "#5c6b3c"}  # the look-alikes' face points
+YOU_COLOR = TEXT_COLOR  # your face points
 UPLOAD_DIR = Path(get_upload_folder())  # where Gradio stores visitor photos; only files here are deleted
 # preprocess.py keeps source_path as it got it: relative to the start folder (LFW) or to its --image-root
 # (data/celeb_raw for the celebrity photos). The root is not saved, so we try these folders in this order.
 ORIGINAL_ROOTS = (Path("."), Path("data/celeb_raw"))
-# Design A ("face-off"): white page, Instrument Serif for the big words, grey photo tiles, black pills.
+# The % circle has its own column between the two photos (.score-badge), so it never covers a face. On a phone the three are stacked: your photo, the circle, the twin.
 # The class names below the "Gradio" line are internals of Gradio 6.30 (pinned in requirements.txt).
-CSS = """
-:root { color-scheme: light; }
-.gradio-container { background: #FFFFFF !important; color: #111111; max-width: 1280px !important; }
-.la-header { align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
-.la-header > * { flex: none !important; width: auto !important; min-width: 0 !important; }
-.brand { font-family: 'Instrument Serif', serif; font-style: italic; font-size: 34px; line-height: 1.2; }
-.note, .figcap, .footnote { font-size: 14px; color: #555555; }
-.figcap { display: flex; justify-content: space-between; align-items: center; font-size: 15px; gap: 12px; }
-.toolbar { justify-content: flex-end; margin-bottom: -8px; }
-.faceoff { position: relative; gap: 16px !important; flex-wrap: nowrap !important; }
-.faceoff > .column { min-width: 0 !important; gap: 12px !important; }
-.score-badge { position: absolute !important; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 10;
-  width: auto !important; min-width: 0 !important; flex: none !important; pointer-events: none; }
-.score-circle { width: 200px; height: 200px; border-radius: 50%; background: #FFFFFF; border: 1px solid #111111;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.score-circle .pct { font-family: 'Instrument Serif', serif; font-size: 84px; line-height: 0.9; }
-.kicker { font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: #555555; }
-.result-row { border-top: 1px solid #111111; padding-top: 24px; margin-top: 16px; gap: 32px !important;
-  align-items: flex-end; flex-wrap: wrap; }
-.result-row > * { flex: 1 1 420px !important; }
-.lead { font-size: 14px; color: #555555; }
-.twin-name { font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 88px; line-height: 0.95;
-  letter-spacing: -1px; margin: 6px 0 0; color: #111111; text-wrap: balance; overflow-wrap: anywhere; }
-.also-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
-.also-item { display: flex; gap: 10px; align-items: center; min-width: 0; }
-.also-item img { flex: none; width: 56px; height: 56px; object-fit: cover; background: #EDEDED; }
-.also-item b { display: block; font-weight: 600; font-size: 15px; color: #111111; overflow-wrap: anywhere; }
-.also-item span { font-size: 14px; font-variant-numeric: tabular-nums; }
+CSS = f"""
+:root {{ color-scheme: light; }}
+body, .gradio-container {{ background: {PAGE} !important; color: {TEXT_COLOR}; }}
+.gradio-container {{ max-width: 1280px !important; font-family: 'Inter', system-ui, sans-serif; }}
+.la-header {{ align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid {LINE};
+  padding-bottom: 12px; }}
+.la-header > * {{ flex: none !important; width: auto !important; min-width: 0 !important; }}
+.brand, .start-heading, .twin-name, .score-circle .pct, .also-item b, .countdown,
+.find-button, .pill-button {{ font-family: 'Space Grotesk', sans-serif !important; font-weight: 700 !important; }}
+.brand {{ font-size: 30px; line-height: 1.2; color: {TEXT_COLOR}; }}
+.note, .lead, .source, .footnote, .figcap {{ font-size: 15px; color: {MUTED}; }}
+/* screen 1 */
+.start-screen {{ gap: 48px !important; align-items: center; padding-top: 24px; }}
+.start-heading {{ font-size: 56px; line-height: 1.05; letter-spacing: -1px; margin: 0 0 16px; color: {TEXT_COLOR};
+  text-wrap: balance; }}
+.start-line {{ font-size: 19px; line-height: 1.5; color: {MUTED}; margin: 0; max-width: 34em; }}
+.start-actions {{ align-items: center; gap: 20px !important; margin: 28px 0 8px; }}
+.start-note {{ margin: 8px 0 0; padding: 10px 14px; border-left: 4px solid {ACCENT}; background: {WHITE};
+  color: {TEXT_COLOR}; font-size: 16px; font-weight: 600; }}
+.start-note.looking {{ border-left-color: {SAGE}; font-weight: 500; }}
+.nowrap {{ white-space: nowrap; color: inherit !important; font: inherit !important; }}
+/* Gradio still draws its timer ("0.0s") when show_progress="hidden"; the note says "Looking for your twin …" */
+[data-testid="status-tracker"].hidden {{ display: none !important; }}
+/* the webcam preview: Gradio's own capture button is hidden, "Take a photo" takes the photo */
+#camera {{ position: relative; }}
+#camera .capture-button {{ display: none !important; }}
+.countdown {{ position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+  font-size: 160px; color: #FFFFFF; background: rgba(62, 35, 51, 0.25); text-shadow: 0 2px 16px rgba(0, 0, 0, 0.5);
+  pointer-events: none; }}
+/* screen 2: the face-off */
+.faceoff {{ gap: 16px !important; flex-wrap: nowrap !important; align-items: stretch; padding-top: 24px; }}
+.faceoff > .column {{ flex: 1 1 0 !important; min-width: 0 !important; gap: 10px !important; }}
+.score-badge {{ flex: 0 0 184px !important; width: 184px !important; min-width: 184px !important;
+  align-self: center; display: flex; justify-content: center; }}
+.score-circle {{ width: 176px; height: 176px; border-radius: 50%; background: {WHITE}; border: 4px solid {SAGE};
+  display: flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; }}
+.score-circle .pct {{ font-size: 56px; line-height: 0.95; color: {ACCENT}; }}
+.kicker {{ font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: {MUTED}; }}
+.you-photo {{ display: block; width: 100%; height: 440px; object-fit: contain; background: {WHITE};
+  border: 2px solid {LINE}; box-sizing: border-box; }}
+.bottom-bar {{ align-items: center; gap: 16px !important; flex-wrap: wrap; padding-top: 24px; }}
+/* screen 2: below the face-off */
+.result-row {{ border-top: 1px solid {LINE}; padding-top: 24px; margin-top: 16px; gap: 32px !important;
+  align-items: flex-start; flex-wrap: wrap; }}
+.result-row > * {{ flex: 1 1 420px !important; }}
+.twin-name {{ font-size: 64px; line-height: 1; letter-spacing: -1px; margin: 6px 0 4px; color: {TEXT_COLOR};
+  text-wrap: balance; overflow-wrap: anywhere; }}
+.also-grid {{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 10px 0 6px; }}
+/* each look-alike is a real button: a click or Enter puts that person in the twin's place */
+.also-item {{ display: flex; gap: 10px; align-items: center; min-width: 0; min-height: 44px; padding: 6px;
+  font: inherit; text-align: left; color: {TEXT_COLOR}; background: {WHITE}; border: 1px solid {MUTED};
+  border-radius: 8px; cursor: pointer; }}  /* border 6.7:1, a control needs 3:1 */
+.also-item:hover {{ background: #f3edf0; border-color: {ACCENT}; }}
+.also-item:focus-visible {{ outline: 2px solid {TEXT_COLOR}; outline-offset: 2px; }}
+.also-item img {{ flex: none; width: 56px; height: 56px; object-fit: cover; }}
+.also-item b {{ display: block; font-size: 15px; color: {TEXT_COLOR}; overflow-wrap: anywhere; }}
+.also-pct {{ font-family: 'Space Grotesk', sans-serif; font-size: 14px; font-weight: 700;
+  font-variant-numeric: tabular-nums; color: {ACCENT}; }}
+.footnote {{ margin: 0; }}
 /* Gradio */
-.gradio-container { margin: 0 auto !important; }
-.html-container { padding: 0 !important; }
-.tile { background: #EDEDED !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
-.tile .image-frame img, .tile img { object-fit: contain; }
-.model-pill { flex: none !important; width: auto !important; border: 1px solid #111111 !important;
-  border-radius: 999px !important; padding: 4px !important; background: transparent !important; }
-.model-pill .wrap { gap: 0 !important; flex-wrap: nowrap !important; }
-.model-pill label { min-height: 44px; padding: 0 22px !important; border: 0 !important; border-radius: 999px !important;
-  background: transparent !important; box-shadow: none !important; font-weight: 600; font-size: 15px;
-  color: #111111 !important; cursor: pointer; }
-.model-pill label.selected { background: #111111 !important; color: #FFFFFF !important; }
-.model-pill label.selected * { color: #FFFFFF !important; }
-/* hidden, but still reachable with Tab and the arrow keys */
-.model-pill input[type=radio] { position: absolute !important; opacity: 0 !important; width: 1px !important;
-  height: 1px !important; margin: 0 !important; pointer-events: none; }
-.model-pill label:not(.selected):hover, .points-button:not(.primary):hover { background: #F2F2F2 !important; }
-.points-button.primary:hover { background: #333333 !important; }
-.link-button:hover { color: #555555 !important; }
-.model-pill label:focus-within, .points-button:focus-visible, .link-button:focus-visible,
-.find-button:focus-visible { outline: 2px solid #111111 !important; outline-offset: 2px !important; }
-.points-button { flex: none !important; border: 1px solid #111111 !important; border-radius: 999px !important;
-  background: transparent !important; color: #111111 !important; min-height: 44px; padding: 0 20px !important;
-  font-weight: 600; font-size: 15px; }
-.points-button.primary { background: #111111 !important; color: #FFFFFF !important; }
-.link-button { flex: none !important; min-width: 0 !important; width: auto !important; padding: 0 !important;
-  border: 0 !important; background: transparent !important; box-shadow: none !important; color: #111111 !important;
-  text-decoration: underline; font-size: 15px !important; font-weight: 400 !important; }
-.find-button { border-radius: 999px !important; min-height: 48px; font-size: 16px !important; }
-@media (max-width: 640px) {
-  .score-circle { width: 104px; height: 104px; }
-  .score-circle .pct { font-size: 40px; }
-  .twin-name { font-size: 48px; }
-  .also-grid { grid-template-columns: minmax(0, 1fr); }
-}
+.gradio-container {{ margin: 0 auto !important; }}
+.html-container {{ padding: 0 !important; }}
+footer {{ display: none !important; }}
+.tile {{ background: {WHITE} !important; border: 2px solid {LINE} !important; border-radius: 0 !important;
+  box-shadow: none !important; }}
+.tile-twin {{ border-color: {SAGE} !important; }}
+.tile, .tile * {{ color: {TEXT_COLOR} !important; }}
+.tile .image-frame img, .tile img {{ object-fit: contain; }}
+.find-button {{ flex: none !important; width: auto !important; border-radius: 999px !important; min-height: 64px;
+  padding: 0 40px !important; font-size: 21px !important; background: {ACCENT} !important; color: #FFFFFF !important; }}
+.find-button:hover {{ background: #663d53 !important; }}
+.pill-button {{ flex: none !important; width: auto !important; border: 1px solid {ACCENT} !important;
+  border-radius: 999px !important; background: {WHITE} !important; color: {ACCENT} !important; min-height: 44px;
+  padding: 0 20px !important; font-size: 15px !important; }}
+.pill-button:hover {{ background: #f3edf0 !important; }}
+.link-button {{ flex: none !important; min-width: 0 !important; width: auto !important; padding: 0 !important;
+  border: 0 !important; background: transparent !important; box-shadow: none !important; color: {TEXT_COLOR} !important;
+  text-decoration: underline; font-size: 17px !important; font-weight: 400 !important; min-height: 44px; }}
+.link-button:hover {{ color: {MUTED} !important; }}
+.find-button:focus-visible, .pill-button:focus-visible, .link-button:focus-visible,
+.points-toggle input:focus-visible {{ outline: 2px solid {TEXT_COLOR} !important; outline-offset: 2px !important; }}
+/* the face points are a small switch (Gradio would center it) */
+.points-toggle {{ flex: none !important; width: auto !important; min-width: 0 !important; margin: 0 !important;
+  background: transparent !important; border: 0 !important; box-shadow: none !important; }}
+.points-toggle label {{ min-height: 44px; display: flex; align-items: center; gap: 8px; font-size: 15px !important;
+  color: {MUTED} !important; background: transparent !important; cursor: pointer; }}
+.points-toggle input {{ accent-color: {ACCENT}; width: 18px; height: 18px; }}
+@media (max-width: 760px) {{
+  .start-heading {{ font-size: 38px; }}
+  .faceoff {{ flex-wrap: wrap !important; }}
+  .faceoff > .column {{ flex: 1 1 100% !important; }}
+  .score-badge {{ flex: 1 1 100% !important; width: 100% !important; min-width: 0 !important; }}
+  .score-circle {{ width: 120px; height: 120px; }}
+  .score-circle .pct {{ font-size: 38px; }}
+  .twin-name {{ font-size: 42px; }}
+  .also-grid {{ grid-template-columns: minmax(0, 1fr); }}
+}}
 """
-FONTS = ('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
-         '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap">')
+FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com">'
+         '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+         '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700'
+         '&family=Space+Grotesk:wght@700&display=swap">')
 THEME = gr.themes.Base(font=[gr.themes.GoogleFont("Inter"), "system-ui", "sans-serif"]).set(
-    button_primary_background_fill="#111111", button_primary_background_fill_hover="#333333",
-    button_primary_text_color="#FFFFFF")
-# design A is white, also when the system is dark; screen readers read the result out when it comes in
-ON_LOAD = ("() => { document.body.classList.remove('dark');"
-           " document.getElementById('title')?.setAttribute('aria-live', 'polite');"
-           " document.querySelector('#model')?.setAttribute('aria-label', 'Model'); }")
-START_TITLE = '<span class="lead">Upload or take a photo</span><h1 class="twin-name">Who is your twin?</h1>'
-LIVE_TITLE = '<span class="lead">Live camera</span><h1 class="twin-name">Look into the camera</h1>'
-# Gradio's webcam needs two clicks of its own (access, then record); the Live Camera button does both
-# It waits up to a minute, because the record button only comes once the visitor has allowed the camera.
-START_CAMERA = """async () => {
-  const live = document.querySelector('#live');
-  if (!live || !live.offsetParent) return;  // the button just stopped the camera
-  const find = (pick) => new Promise((done) => {
-    const started = Date.now();
-    const timer = setInterval(() => {
-      const button = pick();
-      if (button || Date.now() - started > 60000) { clearInterval(timer); done(button); }
-    }, 100);
-  });
-  (await find(() => [...live.querySelectorAll('button')].find((b) => b.className.split(' ').every(
-    (c) => !['upload-container', 'capture-button'].includes(c)))))?.click();
-  (await find(() => live.querySelector('.capture-button')))?.click();
+    body_background_fill=PAGE, body_text_color=TEXT_COLOR, body_text_color_subdued=MUTED,
+    button_primary_background_fill=ACCENT, button_primary_background_fill_hover="#663d53",
+    button_primary_text_color="#FFFFFF", checkbox_background_color_selected=ACCENT,
+    checkbox_border_color_selected=ACCENT, checkbox_border_color_focus=ACCENT)
+# Gradio's own texts (the upload area, the webcam, error titles) follow the browser's language. Gradio has no
+# setting for the language, but its i18n setting can give its own keys other texts: here, for every language
+# Gradio 6.30 has, the English texts of the keys that can show on this page. Only keys written with a dot
+# ("upload_text.drop_image") win over Gradio's own translations; nested dicts do not (checked in Edge in German).
+GRADIO_TEXTS = {
+    "upload_text.click_to_upload": "Click to Upload", "upload_text.drop_image": "Drop Image Here",
+    "upload_text.drop_file": "Drop File Here", "upload_text.paste_clipboard": "Paste from Clipboard",
+    "image.allow_webcam_access": "Please allow access to the webcam for recording.", "image.image": "Image",
+    "image.drop_to_upload": "Drop an image file here to upload", "image.remove_image": "Remove Image",
+    "image_editor.webcam": "Webcam", "image_editor.upload": "Upload", "image_editor.paste": "Paste",
+    "common.or": "or", "common.error": "Error", "common.clear": "Clear", "common.remove": "Remove",
+    "common.loading": "Loading", "common.download": "Download", "common.undo": "Undo", "common.edit": "Edit",
+    "common.record": "Record", "common.stop_recording": "Stop Recording", "common.no_devices": "No devices found",
+    "common.progress": "Progress", "file.uploading": "Uploading...",
+    "blocks.connection_can_break": "On mobile, the connection can break if this tab is unfocused or the device "
+                                   "sleeps, losing your position in queue.",
+    "blocks.waiting_for_inputs": "Waiting for file(s) to finish uploading, please retry.",
+    "status.queue_position": "In queue: {position} of {size}",
+    "audio.record": "Record", "audio.stop": "Stop", "audio.waiting": "Waiting",  # Gradio's webcam buttons
+}
+GRADIO_LANGUAGES = ("ar", "ca", "ckb", "de", "es", "et", "eu", "fa", "fi", "fr", "he", "hi", "ja", "ko", "lt", "nb",
+                    "nl", "pl", "pt-BR", "pt", "ro", "ru", "sv", "ta", "th", "tr", "uk", "ur", "uz", "zh-CN", "zh-TW")
+ENGLISH = gr.I18n(**{language: GRADIO_TEXTS for language in GRADIO_LANGUAGES})
+# A click (or Enter) on a look-alike's button sends that person's name to Python. The listener sits on the
+# component itself, so it still works after the list is drawn again.
+PICK_JS = ("element.addEventListener('click', (event) => {"
+           " const button = event.target.closest('button[data-name]');"
+           " if (button) trigger('click', {name: button.dataset.name}); });")
+def no_break(text: str) -> str:
+    """Escapes text for HTML and keeps words with a hyphen ("well-known") on one line."""
+    return re.sub(r"\w+(?:-\w+)+", lambda word: f'<span class="nowrap">{word[0]}</span>', html.escape(text))
+
+
+def heading(lead: str, big: str, source: str = "") -> str:
+    """The text under the photos: a small line, the big name, and where the twin comes from."""
+    line = f'<p class="source">{no_break(source)}</p>' if source else ""
+    return f'<span class="lead">{html.escape(lead)}</span><h1 class="twin-name">{html.escape(big)}</h1>{line}'
+
+
+# Opens the webcam preview: Gradio's webcam shows "Click to Access Webcam" until it has the camera, so this
+# clicks it (on page load and after "Try again"). The browser asks for the permission the first time.
+OPEN_CAMERA = """async () => {
+  const started = Date.now();
+  while (Date.now() - started < 15000) {
+    const box = document.querySelector('#camera');
+    if (box?.querySelector('video')?.srcObject) return;  // the preview runs
+    const access = box && [...box.querySelectorAll('button')].find((b) => b.className.split(' ').every(
+      (c) => !['upload-container', 'capture-button'].includes(c)));
+    if (access) { access.click(); return; }
+    await new Promise((done) => setTimeout(done, 200));
+  }
 }"""
-NO_FACE_TITLE = '<span class="lead">No face found</span><h1 class="twin-name">Look straight into the camera</h1>'
+# "Take a photo": counts 3 - 2 - 1 on the preview, then copies the video frame into a JPEG data: URI, mirrored like
+# the preview. It goes to Python as the value of a hidden textbox, so it is never uploaded as a file and never
+# written to disk. "" if the camera is not running.
+TAKE_PHOTO = """async () => {
+  const box = document.querySelector('#camera');
+  const video = box?.querySelector('video');
+  if (!video || !video.videoWidth) return '';
+  const count = document.createElement('div');
+  count.className = 'countdown';
+  count.setAttribute('aria-live', 'assertive');
+  box.appendChild(count);
+  for (const n of [3, 2, 1]) {
+    count.textContent = n;
+    await new Promise((done) => setTimeout(done, 1000));
+  }
+  count.remove();
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  const draw = canvas.getContext('2d');
+  draw.translate(canvas.width, 0);
+  draw.scale(-1, 1);
+  draw.drawImage(video, 0, 0);
+  return canvas.toDataURL('image/jpeg', 0.92);
+}"""
+# the page is light, also when the system is dark; screen readers read the result out when it comes in
+# and the webcam preview opens
+ON_LOAD = ("() => { document.body.classList.remove('dark');"
+           " document.documentElement.lang = 'en';"
+           " document.getElementById('title')?.setAttribute('aria-live', 'polite');"
+           " (OPEN_CAMERA)(); }").replace("OPEN_CAMERA", OPEN_CAMERA)
 # The aligned face of the photo on screen. Its file is kept, because Gradio sends the same path again
 # when the button is pressed again; it is deleted as soon as the next photo comes in.
 last_face: dict[str, tuple[np.ndarray, np.ndarray] | None] = {}
@@ -158,7 +305,7 @@ last_face: dict[str, tuple[np.ndarray, np.ndarray] | None] = {}
 
 def detected(photo_path: str | np.ndarray, device: str) -> tuple[np.ndarray, np.ndarray] | None:
     """(Aligned 112 x 112 face, its 5 landmarks in the photo) of the largest face, or None if there is none.
-    A live camera frame comes as an RGB array; it is neither kept nor written to disk."""
+    A camera photo comes as an RGB array; it is neither kept here nor written to disk."""
     if isinstance(photo_path, np.ndarray):
         face = detect_largest_face(photo_path, device=device)
         return None if face is None else (align_face(photo_path, face[0]), face[0])
@@ -192,9 +339,10 @@ def draw_points(image: np.ndarray, landmarks: np.ndarray, color: str) -> np.ndar
     return marked
 
 
-def your_photo(photo_path: str, points: bool, device: str = "cpu") -> np.ndarray:
-    """Your photo as shown next to the twin, with your face points if asked and a face was found."""
-    image = load_image(photo_path)
+def your_photo(photo_path: str | np.ndarray, points: bool, device: str = "cpu") -> np.ndarray:
+    """Your photo (an uploaded file or a camera photo) as shown next to the twin, with your face points if asked and a face
+    was found."""
+    image = photo_path if isinstance(photo_path, np.ndarray) else load_image(photo_path)
     found = detected(photo_path, device) if points else None
     return image if found is None else draw_points(image, found[1], YOU_COLOR)
 
@@ -236,7 +384,8 @@ def make_match(model_name: str = "pretrained", device: str = "cpu", gallery_dir:
                aligned_dir: Path = Path("data/aligned/lfw"), k: int = 3, model=None, original_roots=ORIGINAL_ROOTS,
                scale_dir: Path | None = None):
     """Load the model (unless given) and gallery once and return the function the demo calls for every photo.
-    The look-alike scale is read from scale_dir (default: gallery_dir)."""
+    The look-alike scale is read from scale_dir (default: gallery_dir). match.people is the number of people
+    in the gallery, for the text that says where a look-alike comes from."""
     load, embed = MODELS[model_name]
     model = load(device) if model is None else model
     gallery = np.load(gallery_dir / f"{model_name}.npz")
@@ -245,10 +394,10 @@ def make_match(model_name: str = "pretrained", device: str = "cpu", gallery_dir:
 
     def match(photo_path: str | None, points: bool = False) -> list[tuple[np.ndarray, str]]:
         if photo_path is None:
-            raise gr.Error("Please take or upload a photo first.")
+            raise gr.Error(TEXT["no_photo_error"])
         face = aligned_face(photo_path, device)
         if face is None:
-            raise gr.Error("No face found. Look straight into the camera and try again.")
+            raise gr.Error(TEXT["no_face_error"])
         query = embed(model, face[None], device)[0]
         people = top_people(query, gallery["embeddings"], gallery["identities"], k)
         results = []
@@ -259,28 +408,42 @@ def make_match(model_name: str = "pretrained", device: str = "cpu", gallery_dir:
             results.append((image, f"{rank}. {caption(name, score, scale)}"))  # "1. ..." is the best match (#106)
         return results
 
+    match.people = len(set(gallery["identities"].tolist()))
     return match
 
 
 def caption(name: str, score: float, scale: dict | None) -> str:
-    """Name and the look-alike scale, or the raw score if the gallery has no scale file."""
+    """Name and the look-alike scale, or the raw score if the gallery has no scale file.
+    Only read by split_caption; the visitor sees the name and the % ("Similarity")."""
     name = name.replace("_", " ")
     if scale is None:
         return f"{name} ({score:.2f})"
     return f"{name} · {look_alike(score, scale)} % look-alike"
 
 
-def face_off(results: list[list[tuple[np.ndarray, str]]], color: str):
-    """(twin photo, % circle html, twin name html, other look-alikes) from the results of one model's rows.
-    The twin is #1 of the last row (the celebrity row, if there are two); the other look-alikes are the first
-    row's top 3 if there are two rows, else its #2 and #3."""
-    twin, twin_caption = results[-1][0]
-    also = results[0] if len(results) > 1 else results[0][1:]
-    name, pct = split_caption(twin_caption)
-    badge = "" if pct is None else (f'<div class="score-circle"><span class="pct" style="color: {color}">{pct}&nbsp;%'
-                                    '</span><span class="kicker">look-alike</span></div>')
-    title = f'<span class="lead">You look most like</span><h1 class="twin-name">{html.escape(name)}</h1>'
-    return twin, badge, title, also
+def face_off(results: list[list[tuple[np.ndarray, str]]], twin_source: str = "", also_source: str = "",
+             pick: str | None = None):
+    """(twin photo, % circle html, twin name html, other look-alikes, twin name) from the results of one model's
+    rows. The twin is #1 of the last row (the celebrity row, if there are two). With two rows the other look-alikes
+    are the first row's best 3 without the twin; with one row they are its #2 and #3.
+    pick is the name of a person the visitor clicked in the list: they take the twin's place, and the twin takes
+    their place in the list. A name that is not in the list (for example after a model switch) is ignored."""
+    twin = results[-1][0]
+    name = split_caption(twin[1])[0]
+    if len(results) > 1:
+        also = [item for item in results[0] if split_caption(item[1])[0] != name][:3]
+    else:
+        also = results[0][1:]
+    lead, source = TEXT["result_lead"], twin_source
+    names = [split_caption(text)[0] for _, text in also]
+    if pick in names:
+        i = names.index(pick)
+        twin, also = also[i], also[:i] + [twin] + also[i + 1:]
+        lead, source = TEXT["picked_lead"], also_source
+    name, pct = split_caption(twin[1])
+    badge = "" if pct is None else (f'<div class="score-circle"><span class="pct">{pct}&nbsp;%</span>'
+                                    f'<span class="kicker">{TEXT["kicker"]}</span></div>')
+    return twin[0], badge, heading(lead, name, source), also, name
 
 
 def split_caption(text: str) -> tuple[str, str | None]:
@@ -288,26 +451,65 @@ def split_caption(text: str) -> tuple[str, str | None]:
     return re.fullmatch(r"\d+\. (.*?)(?: · (\d+) % look-alike)?", text).groups()
 
 
-def look_alike_list(also: list[tuple[np.ndarray, str]], color: str) -> str:
-    """The other look-alikes as small photos with name and %, as in design A ("" if there are none)."""
+def jpeg_uri(image: np.ndarray) -> str:
+    """An RGB image as a data: URI, so it goes to the browser without a file on disk."""
+    jpeg = cv2.imencode(".jpg", cv2.cvtColor(image, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 85])[1]
+    return f"data:image/jpeg;base64,{base64.b64encode(jpeg.tobytes()).decode()}"
+
+
+def look_alike_list(also: list[tuple[np.ndarray, str]], source: str = "") -> str:
+    """The other look-alikes as buttons with a small photo, name and %, and where they come from ("" if there
+    are none). A click on a button puts that person in the twin's place (PICK_JS)."""
     if not also:
         return ""
     items = []
     for image, text in also:
         name, pct = split_caption(text)
-        jpeg = cv2.imencode(".jpg", cv2.cvtColor(image, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 85])[1]
-        percent = f'<span style="color: {color}">{pct}&nbsp;%</span>' if pct else ""
-        items.append(f'<div class="also-item"><img alt="" width="56" height="56" src="data:image/jpeg;base64,'
-                     f'{base64.b64encode(jpeg.tobytes()).decode()}"><div><b>{html.escape(name)}</b>{percent}</div></div>')
-    return f'<span class="lead">Also looks like</span><div class="also-grid">{"".join(items)}</div>'
+        percent = f'<span class="also-pct">{pct}&nbsp;%</span>' if pct else ""
+        items.append(f'<button type="button" class="also-item" data-name="{html.escape(name)}">'
+                     f'<img alt="" width="56" height="56" src="{jpeg_uri(image)}">'
+                     f'<span><b>{html.escape(name)}</b>{percent}</span></button>')
+    where = f'<p class="source">{html.escape(source)}</p>' if source else ""
+    return f'<span class="lead">{TEXT["also"]}</span><div class="also-grid">{"".join(items)}</div>{where}'
 
 
-def example_photos(metadata: Path = Path("data/lfw_meta.csv"), k: int = 4) -> list[str]:
-    """LFW photos of the first k people with only one photo: they are not in the gallery (2+ photos), never CelebA."""
-    with open(metadata, newline="") as f:
-        rows = list(csv.DictReader(f))
-    counts = Counter(row["identity"] for row in rows)
-    return [row["image_path"] for row in rows if counts[row["identity"]] == 1 and Path(row["image_path"]).exists()][:k]
+def you_html(image: np.ndarray) -> str:
+    """Your photo on the result screen, as a data: URI, so it is not written to disk."""
+    return f'<img class="you-photo" alt="{TEXT["you"]}" src="{jpeg_uri(image)}">'
+
+
+def source(rows: list[tuple[str, object]]) -> str:
+    """Where the twin comes from ("among 119 well-known celebrities"), from the size of the twin's gallery."""
+    people = getattr(rows[-1][1], "people", None)
+    return TEXT["twin_source"].format(n=f"{people:,}") if people else ""
+
+
+def start_html(people: int | None) -> str:
+    """Screen 1, left: what the demo does. people is the size of the twin's gallery."""
+    line = TEXT["start_line"].format(n=f"{people:,}" if people else "many")
+    return f'<h1 class="start-heading">{TEXT["start_heading"]}</h1><p class="start-line">{no_break(line)}</p>'
+
+
+def note_html(text: str) -> str:
+    """A note on the start screen, read out by screen readers."""
+    return f'<p class="start-note" role="alert">{html.escape(text)}</p>' if text else ""
+
+
+def looking_html() -> str:
+    """Shown while the photo is searched, in place of Gradio's timer ("0.0s")."""
+    return f'<p class="start-note looking" role="status">{html.escape(TEXT["looking"])}</p>'
+
+
+def decode_photo(data_uri: str | None) -> np.ndarray | None:
+    """The RGB image in a "data:image/jpeg;base64,..." URI from TAKE_PHOTO, or None if there is none."""
+    if not data_uri or "," not in data_uri:
+        return None
+    try:
+        data = np.frombuffer(base64.b64decode(data_uri.split(",", 1)[1]), np.uint8)
+    except ValueError:
+        return None
+    image = cv2.imdecode(data, cv2.IMREAD_COLOR)
+    return None if image is None else cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -318,148 +520,169 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--aligned-dir", type=Path, default=Path("data/aligned/lfw"),
                         help="aligned photos the gallery was built from")
     parser.add_argument("--big-gallery-dir", type=Path, default=Path("data/gallery/big"),
-                        help="big gallery for the most similar faces (#83); skipped when it has no pretrained.npz")
+                        help="big gallery (#83); the demo only reads its look-alike scale (<model>_scale.json)")
     parser.add_argument("--big-aligned-dir", type=Path, default=Path("data/aligned/big"),
-                        help="aligned photos the big gallery was built from")
+                        help="aligned photos the big gallery was built from (not used by the page any more)")
     return parser.parse_args(argv)
 
 
 def make_rows(args: argparse.Namespace) -> dict[str, list[tuple[str, object]]]:
-    """Model name -> [(row label, match)], for every model whose gallery exists in all folders shown."""
-    if (args.big_gallery_dir / "pretrained.npz").exists():
-        rows = [("Most similar faces", args.big_gallery_dir, args.big_aligned_dir, 3),
-                ("Your celebrity twin", args.gallery_dir, args.aligned_dir, 1)]
-    else:
-        rows = [("Your Top 3 Look-Alikes", args.gallery_dir, args.aligned_dir, 3)]
+    """Model name -> [(row label, match)], for every model whose gallery exists in --gallery-dir.
+    One row: the twin and the other look-alikes (places 2 to 4) all come from --gallery-dir (the 119
+    celebrities), so the twin always has the highest % (#120). The big gallery is not shown any more; its
+    folder only gives the look-alike scale. (build_demo and face_off still take two rows: the first row then
+    gives the other look-alikes, without the twin.)"""
+    rows = [("Your Top 4 Look-Alikes", args.gallery_dir, args.aligned_dir, 4)]
     result = {}
     for name in MODEL_LABELS:
         if all((gallery_dir / f"{name}.npz").exists() for _, gallery_dir, _, _ in rows):
-            model = MODELS[name][0](args.device)  # one model for both rows
-            # one scale per model for both rows (the big gallery's), so the same photo shows the same %
+            model = MODELS[name][0](args.device)
+            # one scale per model (the big gallery's), so the % values stay as they were
             result[name] = [(label, make_match(name, args.device, gallery_dir, aligned_dir, k, model,
                                                scale_dir=args.big_gallery_dir))
                             for label, gallery_dir, aligned_dir, k in rows]
     return result
 
 
-def twin_caption(model_name: str) -> str:
-    return f'<div class="figcap"><span>Your celebrity twin</span><span>{MODEL_LABELS[model_name]}</span></div>'
+def model_button_text(model_name: str) -> str:
+    return TEXT["to_pretrained"] if model_name == "ours" else TEXT["to_ours"]
 
 
-def build_demo(matchers: dict[str, list[tuple[str, object]]], examples: list[str], you_photo=your_photo) -> gr.Blocks:
-    """Design A: the model pill at the top, your photo and your twin side by side with the % between them,
-    the twin's name below and the other look-alikes next to it. One search finds the results of every
-    model, so the pill only switches what is shown."""
-
-    def find(photo, points, model):
-        found = {name: [match(photo, points=points) for _, match in rows] for name, rows in matchers.items()}
-        you = you_photo(photo, points)  # after the matching, which found the face or showed the error
-        return {state: found, upload: gr.update(visible=False), you_tile: gr.update(value=you, visible=True),
-                start: gr.update(visible=False), new_photo_button: gr.update(visible=True), **show(found, model)}
-
-    def show(found, model):
-        if found is None:  # no search yet: only the label under the twin changes
-            return {caption: twin_caption(model)}
-        twin_image, badge_html, title_html, also = face_off(found[model], MODEL_COLORS[model])
-        return {caption: twin_caption(model), twin: twin_image, badge: badge_html, title: title_html,
-                also_html: look_alike_list(also, MODEL_COLORS[model])}
-
-    def toggle_points(shown):
-        shown = not shown
-        return shown, gr.update(value="Hide Face Points" if shown else "Show Face Points",
-                                variant="primary" if shown else "secondary")
-
-    def redraw(found, photo, points, model):
-        if found is None or photo is None:  # no result yet: the button only switches
-            return {state: gr.skip()}  # Gradio rejects an empty {}
-        return find(photo, points, model)
-
-    def new_photo():
-        return {state: None, upload: gr.update(value=None, visible=True), you_tile: gr.update(value=None, visible=False),
-                start: gr.update(visible=True), new_photo_button: gr.update(visible=False), twin: None, badge: "",
-                title: START_TITLE, also_html: ""}
-
-    def toggle_live(on):
-        on = not on
-        return {**new_photo(), live_on: on, live_cam: gr.update(value=None, visible=on),
-                upload: gr.update(value=None, visible=not on), start: gr.update(visible=not on),
-                live_button: gr.update(value="Stop Live Camera" if on else "Live Camera",
-                                       variant="primary" if on else "secondary"),
-                title: LIVE_TITLE if on else START_TITLE}
-
-    def live(frame, points, model):
-        if frame is None:
-            return {state: gr.skip()}
-        try:
-            found = {name: [match(frame, points=points) for _, match in rows] for name, rows in matchers.items()}
-        except gr.Error:  # no face in this frame: a hint, and the last result stays
-            return {title: NO_FACE_TITLE}
-        return {state: found, **show(found, model)}
-
+def build_demo(matchers: dict[str, list[tuple[str, object]]], you_photo=your_photo) -> gr.Blocks:
+    """Two screens (start, result), shown and hidden with visible=...
+    Only show() draws the twin, the %, the name, the other look-alikes and the caption under the twin, always for
+    the model chosen at that moment. Every other event only stores its results (or clears them) and then calls
+    show(). show() also clears the result when there is no photo, so a search that ends late cannot bring back
+    an old result."""
+    where = {name: source(rows) for name, rows in matchers.items()}
     first = next(iter(matchers))
-    with gr.Blocks(title="Celebrity Look-Alike", delete_cache=(300, 300)) as demo:
-        state = gr.State(None)  # model name -> rows of results of the last search
-        points = gr.State(False)
-        live_on = gr.State(False)
+    people = getattr(matchers[first][-1][1], "people", None)  # the gallery the twin comes from
+
+    def search(photo, points):
+        return {name: [match(photo, points=points) for _, match in rows] for name, rows in matchers.items()}
+
+    def screen(name):
+        return {start_screen: gr.update(visible=name == "start"), faceoff: gr.update(visible=name == "result"),
+                result_screen: gr.update(visible=name == "result")}
+
+    def show(found, model_name, you, picked):
+        if found is None or you is None:  # no result, or no photo any more
+            return {twin: None, badge: "", title: "", also_html: "", caption: ""}
+        # a person tapped in the list comes from the same gallery as the twin, so the same source text
+        image, badge_html, title_html, also, name = face_off(found[model_name], where[model_name], where[model_name],
+                                                             picked)
+        return {twin: image, badge: badge_html, title: title_html, also_html: look_alike_list(also),
+                caption: f'<p class="figcap">{TEXT["twin"]} · {MODEL_LABELS[model_name]}</p>'}
+
+    def start_over():  # "Try again": back to screen 1, everything cleared
+        return {**screen("start"), state: None, pick: None, you: None, model: first, note: "",
+                model_button: model_button_text(first), you_view: "", points_box: False}
+
+    def result_for(photo):
+        try:
+            found = search(photo, False)
+        except gr.Error:  # no face: stay on the start screen with a note
+            return {note: note_html(TEXT["no_face"])}
+        return {**start_over(), **screen("result"), state: found, you: photo,
+                you_view: you_html(you_photo(photo, False))}
+
+    # take_photo and uploaded first show "Looking for your twin …", then the result (Gradio's timer is hidden)
+    def take_photo(data_uri):
+        photo = decode_photo(data_uri)  # the camera photo stays in memory
+        if photo is None:
+            yield {note: note_html(TEXT["no_camera"])}
+            return
+        yield {note: looking_html()}
+        yield result_for(photo)
+
+    def uploaded(photo):
+        yield {note: looking_html()}
+        yield result_for(photo)
+
+    def redraw(found, photo, points):
+        if found is None or photo is None:  # no result: the switch only switches
+            return {state: gr.skip()}  # Gradio rejects an empty {}
+        return {state: search(photo, points), you_view: you_html(you_photo(photo, points))}
+
+    def switch_model(model_name):
+        other = next((name for name in matchers if name != model_name), model_name)
+        return {model: other, model_button: model_button_text(other)}
+
+    def choose(evt: gr.EventData):
+        return evt._data.get("name") if isinstance(evt._data, dict) else None
+
+    with gr.Blocks(title=TEXT["title"], delete_cache=(300, 300)) as demo:
+        state = gr.State(None)  # model name -> rows of results of the last photo
+        pick = gr.State(None)  # the name of the look-alike the visitor clicked, shown in the twin's place
+        you = gr.State(None)  # your photo: the upload's file path, or the camera photo (in memory)
+        model = gr.State(first)
         with gr.Row(elem_classes="la-header"):
-            gr.HTML('<span class="brand">Look-Alike</span>', container=False, padding=False)
-            model = gr.Radio([(MODEL_LABELS[name], name) for name in matchers], value=first, label="Model", elem_id="model",
-                             show_label=False, container=False, elem_classes="model-pill", visible=len(matchers) > 1)
-            gr.HTML('<span class="note">Your photo is not saved</span>', container=False, padding=False)
-        with gr.Row(elem_classes="toolbar"):
-            live_button = gr.Button("Live Camera", variant="secondary", elem_id="live-button",
-                                    elem_classes="points-button", scale=0, min_width=200)
-            points_button = gr.Button("Show Face Points", variant="secondary", elem_classes="points-button",
-                                      scale=0, min_width=200)
-        with gr.Row(elem_classes="faceoff"):
+            gr.HTML(f'<span class="brand">{TEXT["title"]}</span>', container=False, padding=False)
+            gr.HTML(f'<span class="note">{TEXT["not_saved"]}</span>', container=False, padding=False)
+        # screen 1: start
+        with gr.Row(elem_classes="start-screen", elem_id="start-screen") as start_screen:
             with gr.Column():
-                upload = gr.Image(sources=["upload", "webcam"], type="filepath", label="Your photo", show_label=False,
-                                  height=440, elem_id="photo", elem_classes="tile")
-                # numpy, not filepath: a frame stays in memory and is never written to disk
-                live_cam = gr.Image(sources=["webcam"], streaming=True, type="numpy", label="Live camera",
-                                    show_label=False, height=440, elem_id="live", elem_classes="tile", visible=False)
-                you_tile = gr.Image(label="You", alt_text="You", show_label=False, interactive=False, container=False, buttons=[], height=440,
-                                    elem_id="you", elem_classes="tile", visible=False)
-                with gr.Row(elem_classes="figcap"):
-                    gr.HTML("<span>You</span>", container=False, padding=False)
-                    new_photo_button = gr.Button("New Photo", elem_id="new-photo", elem_classes="link-button",
-                                                 visible=False, scale=0)
-                with gr.Column(elem_id="start") as start:
-                    find_button = gr.Button("Find My Look-Alikes", variant="primary", elem_classes="find-button")
-                    if examples:
-                        gr.Examples(examples, inputs=upload)
+                gr.HTML(start_html(people), elem_id="start-text", container=False, padding=False)
+                with gr.Row(elem_classes="start-actions"):
+                    photo_button = gr.Button(TEXT["take_photo"], variant="primary", elem_id="take-photo",
+                                             elem_classes="find-button", scale=0)
+                    upload_button = gr.UploadButton(TEXT["upload"], file_types=["image"], type="filepath",
+                                                    elem_id="upload", elem_classes="link-button", scale=0)
+                note = gr.HTML("", elem_id="start-note", container=False, padding=False)
+                photo_data = gr.Textbox(visible=False)  # filled by TAKE_PHOTO in the browser
+            with gr.Column():
+                # only the preview: TAKE_PHOTO copies the frame, Gradio's own capture button is hidden
+                gr.Image(sources=["webcam"], type="numpy", label=TEXT["camera"], show_label=False, height=440,
+                         elem_id="camera", elem_classes=["tile"])
+        # screen 2: result
+        with gr.Row(elem_classes="faceoff", elem_id="faceoff", visible=False) as faceoff:
+            with gr.Column():
+                you_view = gr.HTML("", elem_id="you", container=False, padding=False)
+            # its own column between the photos, so the circle never covers a face
             badge = gr.HTML(elem_id="badge", elem_classes="score-badge", container=False, padding=False)
             with gr.Column():
-                twin = gr.Image(label="Your celebrity twin", alt_text="Your celebrity twin", show_label=False, interactive=False, container=False, buttons=[], height=440,
-                                elem_id="twin", elem_classes="tile")
-                caption = gr.HTML(twin_caption(first), elem_id="twin-caption", container=False, padding=False)
-        with gr.Row(elem_classes="result-row"):
-            title = gr.HTML(START_TITLE, elem_id="title", container=False, padding=False)
-            also_html = gr.HTML(elem_id="also", container=False, padding=False)
-        gr.HTML('<p class="footnote">0&nbsp;% = like two strangers, 100&nbsp;% = like two photos of the same person. '
-                'Switch models at the top to see if they agree. Your photo is deleted when the next photo '
-                'comes in, at the latest after 10 minutes.</p>', container=False, padding=False)
-        results = [state, upload, you_tile, start, new_photo_button, twin, badge, title, also_html, caption]
-        find_button.click(find, [upload, points, model], results)
-        model.change(show, [state, model], results)
-        points_button.click(toggle_points, points, [points, points_button]).then(
-            redraw, [state, upload, points, model], results)
-        new_photo_button.click(new_photo, None, results)
-        live_button.click(toggle_live, live_on, results + [live_on, live_cam, live_button]).then(None, js=START_CAMERA)
-        # always_last: a slow laptop skips frames instead of falling behind
-        live_cam.stream(live, [live_cam, points, model], results, stream_every=1.5, trigger_mode="always_last",
-                        concurrency_limit=1, show_progress="hidden")
+                twin = gr.Image(label=TEXT["twin"], alt_text=TEXT["twin"], show_label=False, interactive=False,
+                                container=False, buttons=[], height=440, elem_id="twin", elem_classes=["tile", "tile-twin"])
+                caption = gr.HTML("", elem_id="twin-caption", container=False, padding=False)
+        with gr.Column(elem_id="result-screen", visible=False) as result_screen:
+            with gr.Row(elem_classes="result-row"):
+                title = gr.HTML("", elem_id="title", container=False, padding=False)
+                also_html = gr.HTML(elem_id="also", container=False, padding=False, js_on_load=PICK_JS)
+            with gr.Row(elem_classes="bottom-bar"):
+                again_button = gr.Button(TEXT["try_again"], variant="primary", elem_id="try-again",
+                                         elem_classes="find-button", scale=0)
+                model_button = gr.Button(model_button_text(first), elem_id="model", elem_classes="pill-button",
+                                         scale=0, visible=len(matchers) > 1)
+                points_box = gr.Checkbox(False, label=TEXT["points"], elem_id="points", elem_classes="points-toggle",
+                                         container=False, scale=0, min_width=0)
+            gr.HTML(f'<p class="footnote">{TEXT["scale"]}</p>', container=False, padding=False)
+        screens = [start_screen, faceoff, result_screen]
+        shown = [twin, badge, title, also_html, caption]
+        # show() is quick; Gradio's "processing" text would sit in the % circle
+        show_args = dict(fn=show, inputs=[state, model, you, pick], outputs=shown, show_progress="hidden")
+        everything = screens + [state, pick, you, model, model_button, note, you_view, points_box]
+        # the countdown and the photo happen in the browser (TAKE_PHOTO), then Python gets the photo
+        taking = photo_button.click(take_photo, photo_data, everything, js=TAKE_PHOTO, show_progress="hidden")
+        taking.then(**show_args)
+        searching = upload_button.upload(uploaded, upload_button, everything, show_progress="hidden")
+        searching.then(**show_args)
+        again_button.click(start_over, None, everything, cancels=[taking, searching], show_progress="hidden").then(
+            **show_args).then(None, js=OPEN_CAMERA)
+        model_button.click(switch_model, model, [model, model_button], show_progress="hidden").then(**show_args)
+        also_html.click(choose, None, pick, show_progress="hidden").then(**show_args)
+        points_box.input(redraw, [state, you, points_box], [state, you_view]).success(**show_args)  # only a click
     return demo
 
 
 def main() -> None:
     args = parse_args()
     matchers = make_rows(args)
-    if "pretrained" not in matchers:  # without it the ready-made column is missing; with no gallery every search fails
+    if "pretrained" not in matchers:  # without it the ready-made model is missing; with no gallery every search fails
         raise SystemExit(f"No gallery found: {args.gallery_dir / 'pretrained.npz'} is missing. Build it first (README \"Run\").")
-    demo = build_demo(matchers, example_photos(), you_photo=lambda photo, points: your_photo(photo, points, args.device))
+    demo = build_demo(matchers, you_photo=lambda photo, points: your_photo(photo, points, args.device))
     demo.launch(server_name="127.0.0.1", share=False, run_history=False,  # Gradio would keep every photo in the browser
-                css=CSS, theme=THEME, head=FONTS, js=ON_LOAD)
+                css=CSS, theme=THEME, head=FONTS, js=ON_LOAD, i18n=ENGLISH,
+                footer_links=[])  # no API link, "built with Gradio" or settings at the bottom
 
 
 if __name__ == "__main__":
