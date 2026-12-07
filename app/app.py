@@ -41,6 +41,7 @@ import argparse
 import base64
 import csv
 import html
+import random
 import re
 from pathlib import Path
 
@@ -61,9 +62,12 @@ TEXT = {
     "title": "Who is it?",
     "not_saved": "Your photo is not saved",
     # screen 1: start
+    "start_label": "Face AI demo",
     "start_heading": "Which celebrity do you look like?",
     "start_line": "Look into the camera. An AI compares your face with {n} well-known celebrities and finds your twin.",
     "camera": "Camera preview",
+    "face_guide": "Put your face here",
+    "faces_heading": "Could you be one of them?",
     "take_photo": "Take a photo",
     "upload": "or upload a photo",
     "no_face": "No face found. Try again with your face in the middle.",
@@ -111,7 +115,7 @@ ORIGINAL_ROOTS = (Path("."), Path("data/celeb_raw"))
 CSS = f"""
 :root {{ color-scheme: light; }}
 body, .gradio-container {{ background: {PAGE} !important; color: {TEXT_COLOR}; }}
-.gradio-container {{ max-width: 1280px !important; font-family: 'Inter', system-ui, sans-serif; }}
+.gradio-container {{ width: 100% !important; max-width: 1280px !important; font-family: 'Inter', system-ui, sans-serif; }}
 .la-header {{ align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid {LINE};
   padding-bottom: 12px; }}
 .la-header > * {{ flex: none !important; width: auto !important; min-width: 0 !important; }}
@@ -119,24 +123,58 @@ body, .gradio-container {{ background: {PAGE} !important; color: {TEXT_COLOR}; }
 .find-button, .pill-button {{ font-family: 'Space Grotesk', sans-serif !important; font-weight: 700 !important; }}
 .brand {{ font-size: 30px; line-height: 1.2; color: {TEXT_COLOR}; }}
 .note, .lead, .source, .footnote, .figcap {{ font-size: 15px; color: {MUTED}; }}
-/* screen 1 */
-.start-screen {{ gap: 48px !important; align-items: center; padding-top: 24px; }}
-.start-heading {{ font-size: 56px; line-height: 1.05; letter-spacing: -1px; margin: 0 0 16px; color: {TEXT_COLOR};
-  text-wrap: balance; }}
-.start-line {{ font-size: 19px; line-height: 1.5; color: {MUTED}; margin: 0; max-width: 34em; }}
-.start-actions {{ align-items: center; gap: 20px !important; margin: 28px 0 8px; }}
-.start-note {{ margin: 8px 0 0; padding: 10px 14px; border-left: 4px solid {ACCENT}; background: {WHITE};
+/* screen 1: one centered column that fits the window without scrolling (1366 x 768 and 1920 x 1080);
+   the camera and the photo row are sized with the window height */
+.start-screen {{ --cam-h: clamp(200px, calc(73dvh - 235px), 620px); --face: clamp(48px, 8.5dvh, 92px);
+  max-width: 1100px; margin: 0 auto !important; width: 100%; align-items: center; text-align: center;
+  gap: clamp(8px, 1.6dvh, 18px) !important; padding-top: clamp(8px, 2dvh, 24px); }}
+.start-screen > * {{ width: 100%; }}
+.start-label {{ margin: 0 0 6px; font-size: 13px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase;
+  color: {ACCENT}; }}
+.start-heading {{ font-size: clamp(32px, 6dvh, 60px); line-height: 1.05; letter-spacing: -1px; margin: 0 0 8px;
+  color: {TEXT_COLOR}; text-wrap: balance; }}
+.start-line {{ font-size: clamp(16px, 2.3dvh, 19px); line-height: 1.45; color: {MUTED}; margin: 0 auto;
+  max-width: 54em; text-wrap: balance; }}
+.start-actions {{ justify-content: center; align-items: center; gap: 24px !important; margin: 0; flex-wrap: wrap; }}
+.start-screen .find-button {{ min-height: clamp(52px, 7.5dvh, 64px); }}
+#start-note {{ display: flex; justify-content: center; }}
+#start-note:empty, #start-note .html-container:has(> .prose:empty) {{ display: none; }}
+/* a note ("No face found …") takes the place of the photo row's heading, so the page still fits */
+#start-screen:has(.start-note) #faces-heading {{ display: none !important; }}
+.start-note {{ margin: 0; padding: 10px 14px; border-left: 4px solid {ACCENT}; background: {WHITE};
   color: {TEXT_COLOR}; font-size: 16px; font-weight: 600; }}
 .start-note.looking {{ border-left-color: {SAGE}; font-weight: 500; }}
 .nowrap {{ white-space: nowrap; color: inherit !important; font: inherit !important; }}
 /* Gradio still draws its timer ("0.0s") when show_progress="hidden"; the note says "Looking for your twin …" */
 [data-testid="status-tracker"].hidden {{ display: none !important; }}
-/* the webcam preview: Gradio's own capture button is hidden, "Take a photo" takes the photo */
-#camera {{ position: relative; }}
-#camera .capture-button {{ display: none !important; }}
-.countdown {{ position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
-  font-size: 160px; color: #FFFFFF; background: rgba(62, 35, 51, 0.25); text-shadow: 0 2px 16px rgba(0, 0, 0, 0.5);
+/* the webcam preview: the camera image fills the box (cover), rounded, with a sage border and a dashed oval
+   as a face guide. Gradio's own capture button is hidden, "Take a photo" takes the photo. */
+#camera {{ position: relative; width: min(100%, calc(var(--cam-h) * 16 / 10)) !important; height: auto !important;
+  aspect-ratio: 16 / 10; margin: 0 auto !important; padding: 0 !important; overflow: hidden !important;
+  border: 3px solid {SAGE} !important; border-radius: 28px !important; background: {TEXT_COLOR} !important;
+  box-shadow: none !important; }}
+#camera > *, #camera .image-container, #camera .image-frame, #camera .wrap, #camera [data-testid="image"],
+#camera .webcam, #camera .video-container {{ width: 100% !important; height: 100% !important; max-height: none !important;
+  min-height: 0 !important; margin: 0 !important; }}
+#camera video {{ width: 100% !important; height: 100% !important; max-height: none !important; object-fit: cover !important;
+  border-radius: 0 !important; }}
+#camera .capture-button, #camera .button-wrap, #camera .top-panel {{ display: none !important; }}
+#camera::before {{ content: ""; position: absolute; z-index: 5; left: 50%; top: 47%; width: 30%; height: 76%;
+  transform: translate(-50%, -50%); border: 3px dashed rgba(255, 255, 255, 0.75); border-radius: 50%;
   pointer-events: none; }}
+#camera::after {{ content: "{TEXT["face_guide"]}"; position: absolute; z-index: 5; left: 50%; bottom: 3.5%;
+  transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; background: rgba(62, 35, 51, 0.55);
+  color: #ffffff; font-size: 14px; white-space: nowrap; pointer-events: none; }}
+.countdown {{ position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+  font-size: clamp(80px, 18dvh, 160px); color: #FFFFFF; background: rgba(62, 35, 51, 0.25);
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.5); pointer-events: none; }}
+/* screen 1, bottom: 8 random celebrities of the gallery, round, not clickable */
+.faces-heading {{ margin: 4px 0 8px; font-size: clamp(15px, 2.1dvh, 18px); font-weight: 600; color: {TEXT_COLOR}; }}
+.faces-row {{ display: flex; justify-content: center; flex-wrap: wrap; gap: clamp(8px, 1.4dvh, 16px); margin: 0;
+  padding: 0; list-style: none; min-height: var(--face); }}
+.faces-row li {{ margin: 0; padding: 0; }}
+.faces-row img {{ display: block; width: var(--face); height: var(--face); border-radius: 50%; object-fit: cover;
+  border: 2px solid {WHITE}; box-shadow: 0 0 0 1px {LINE}; }}
 /* screen 2: the face-off */
 .faceoff {{ gap: 16px !important; flex-wrap: nowrap !important; align-items: stretch; padding-top: 24px; }}
 .faceoff > .column {{ flex: 1 1 0 !important; min-width: 0 !important; gap: 10px !important; }}
@@ -196,7 +234,9 @@ footer {{ display: none !important; }}
   color: {MUTED} !important; background: transparent !important; cursor: pointer; }}
 .points-toggle input {{ accent-color: {ACCENT}; width: 18px; height: 18px; }}
 @media (max-width: 760px) {{
-  .start-heading {{ font-size: 38px; }}
+  .start-screen {{ --face: 56px; }}
+  .start-heading {{ font-size: 34px; }}
+  .faces-row {{ display: grid; grid-template-columns: repeat(4, var(--face)); }}
   .faceoff {{ flex-wrap: wrap !important; }}
   .faceoff > .column {{ flex: 1 1 100% !important; }}
   .score-badge {{ flex: 1 1 100% !important; width: 100% !important; min-width: 0 !important; }}
@@ -409,6 +449,20 @@ def make_match(model_name: str = "pretrained", device: str = "cpu", gallery_dir:
         return results
 
     match.people = len(set(gallery["identities"].tolist()))
+    match.names = sorted(set(gallery["identities"].tolist()))
+    portraits = {}
+
+    def portrait(name: str) -> np.ndarray:
+        """The person's most typical photo (closest to their mean embedding, so not a photo where the face
+        points belong to someone else), cropped around the face. Made once per person."""
+        if name not in portraits:
+            rows = np.flatnonzero(gallery["identities"] == name)
+            vectors = gallery["embeddings"][rows]
+            best = rows[int(np.argmax(vectors @ vectors.mean(axis=0)))]
+            portraits[name] = portrait_crop(*show_photo(gallery["image_paths"][best], aligned_dir, originals))
+        return portraits[name]
+
+    match.portrait = portrait
     return match
 
 
@@ -485,9 +539,36 @@ def source(rows: list[tuple[str, object]]) -> str:
 
 
 def start_html(people: int | None) -> str:
-    """Screen 1, left: what the demo does. people is the size of the twin's gallery."""
+    """Screen 1, top: the label, the heading and what the demo does. people is the size of the twin's gallery."""
     line = TEXT["start_line"].format(n=f"{people:,}" if people else "many")
-    return f'<h1 class="start-heading">{TEXT["start_heading"]}</h1><p class="start-line">{no_break(line)}</p>'
+    return (f'<p class="start-label">{TEXT["start_label"]}</p><h1 class="start-heading">{TEXT["start_heading"]}</h1>'
+            f'<p class="start-line">{no_break(line)}</p>')
+
+
+def portrait_crop(image: np.ndarray, landmarks: np.ndarray | None, size: int = 184) -> np.ndarray:
+    """A square size x size crop around the face (about 4 eye distances wide), for a small round photo.
+    Without face points: the middle square of the photo."""
+    height, width = image.shape[:2]
+    if landmarks is None:
+        side, x, y = min(height, width), width / 2, height / 2
+    else:
+        side = min(4.2 * float(np.linalg.norm(landmarks[1] - landmarks[0])), height, width)
+        x, y = landmarks.mean(axis=0)
+    left = int(round(min(max(x - side / 2, 0), width - side)))
+    top = int(round(min(max(y - side / 2, 0), height - side)))
+    side = int(side)
+    return cv2.resize(image[top:top + side, left:left + side], (size, size), interpolation=cv2.INTER_AREA)
+
+
+def faces_html(match, k: int = 8, rng=random) -> str:
+    """Screen 1, bottom: k different random people of the gallery as small round photos (new ones on every page
+    load), "" if the gallery has no portraits. The photos are not buttons."""
+    names = getattr(match, "names", [])
+    if not names:
+        return ""
+    items = "".join(f'<li><img alt="{html.escape(name)}" title="{html.escape(name)}" width="92" height="92" '
+                    f'src="{jpeg_uri(match.portrait(name))}"></li>' for name in rng.sample(names, min(k, len(names))))
+    return f'<ul class="faces-row" aria-label="{TEXT["faces_heading"]}">{items}</ul>'
 
 
 def note_html(text: str) -> str:
@@ -556,7 +637,8 @@ def build_demo(matchers: dict[str, list[tuple[str, object]]], you_photo=your_pho
     an old result."""
     where = {name: source(rows) for name, rows in matchers.items()}
     first = next(iter(matchers))
-    people = getattr(matchers[first][-1][1], "people", None)  # the gallery the twin comes from
+    twin_gallery = matchers[first][-1][1]  # the gallery the twin comes from
+    people = getattr(twin_gallery, "people", None)
 
     def search(photo, points):
         return {name: [match(photo, points=points) for _, match in rows] for name, rows in matchers.items()}
@@ -608,6 +690,9 @@ def build_demo(matchers: dict[str, list[tuple[str, object]]], you_photo=your_pho
         other = next((name for name in matchers if name != model_name), model_name)
         return {model: other, model_button: model_button_text(other)}
 
+    def random_faces():
+        return faces_html(twin_gallery)
+
     def choose(evt: gr.EventData):
         return evt._data.get("name") if isinstance(evt._data, dict) else None
 
@@ -619,21 +704,23 @@ def build_demo(matchers: dict[str, list[tuple[str, object]]], you_photo=your_pho
         with gr.Row(elem_classes="la-header"):
             gr.HTML(f'<span class="brand">{TEXT["title"]}</span>', container=False, padding=False)
             gr.HTML(f'<span class="note">{TEXT["not_saved"]}</span>', container=False, padding=False)
-        # screen 1: start
-        with gr.Row(elem_classes="start-screen", elem_id="start-screen") as start_screen:
-            with gr.Column():
-                gr.HTML(start_html(people), elem_id="start-text", container=False, padding=False)
-                with gr.Row(elem_classes="start-actions"):
-                    photo_button = gr.Button(TEXT["take_photo"], variant="primary", elem_id="take-photo",
-                                             elem_classes="find-button", scale=0)
-                    upload_button = gr.UploadButton(TEXT["upload"], file_types=["image"], type="filepath",
-                                                    elem_id="upload", elem_classes="link-button", scale=0)
-                note = gr.HTML("", elem_id="start-note", container=False, padding=False)
-                photo_data = gr.Textbox(visible=False)  # filled by TAKE_PHOTO in the browser
-            with gr.Column():
-                # only the preview: TAKE_PHOTO copies the frame, Gradio's own capture button is hidden
-                gr.Image(sources=["webcam"], type="numpy", label=TEXT["camera"], show_label=False, height=440,
-                         elem_id="camera", elem_classes=["tile"])
+        # screen 1: start, one centered column
+        with gr.Column(elem_classes="start-screen", elem_id="start-screen") as start_screen:
+            gr.HTML(start_html(people), elem_id="start-text", container=False, padding=False)
+            # only the preview: TAKE_PHOTO copies the frame, Gradio's own capture button is hidden
+            gr.Image(sources=["webcam"], type="numpy", label=TEXT["camera"], show_label=False, elem_id="camera")
+            with gr.Row(elem_classes="start-actions"):
+                photo_button = gr.Button(TEXT["take_photo"], variant="primary", elem_id="take-photo",
+                                         elem_classes="find-button", scale=0)
+                upload_button = gr.UploadButton(TEXT["upload"], file_types=["image"], type="filepath",
+                                                elem_id="upload", elem_classes="link-button", scale=0)
+            note = gr.HTML("", elem_id="start-note", container=False, padding=False)
+            photo_data = gr.Textbox(visible=False)  # filled by TAKE_PHOTO in the browser
+            if getattr(twin_gallery, "names", None):
+                gr.HTML(f'<h2 class="faces-heading">{TEXT["faces_heading"]}</h2>', elem_id="faces-heading",
+                        container=False, padding=False)
+                faces = gr.HTML("", elem_id="faces", container=False, padding=False)
+                demo.load(random_faces, None, faces, show_progress="hidden")  # new people on every page load
         # screen 2: result
         with gr.Row(elem_classes="faceoff", elem_id="faceoff", visible=False) as faceoff:
             with gr.Column():

@@ -298,6 +298,8 @@ def fake_matchers(models=("pretrained", "ours"), rows=("Your Top 4 Look-Alikes",
     for name in models:
         for _, match in matchers[name]:
             match.people = 119
+            match.names = [f"Star {i}" for i in range(20)]  # the people of the photo row on the start screen
+            match.portrait = lambda person: np.zeros((8, 8, 3), np.uint8)
     return matchers
 
 
@@ -383,10 +385,18 @@ def test_header_and_start_screen():
     upload = by_id(demo, "upload")
     assert isinstance(upload, gr.UploadButton) and upload.label == "or upload a photo" and "link-button" in upload.elem_classes
     # the webcam preview on the right; Gradio's own capture button is hidden, "Take a photo" takes the photo
+    assert start.startswith('<p class="start-label">Face AI demo</p><h1 class="start-heading">')  # FACE AI DEMO in CSS
     camera = by_id(demo, "camera")
     assert isinstance(camera, gr.Image) and camera.sources == ["webcam"] and not camera.streaming
-    assert by_id(demo, "start-screen").children.index(camera.parent) == 1
-    assert "#camera .capture-button {{ display: none !important; }}".replace("{{", "{").replace("}}", "}") in app.CSS
+    # one centered column, top to bottom: texts, camera, buttons, note, the photo row
+    screen = by_id(demo, "start-screen")
+    assert isinstance(screen, gr.Column)
+    order = [getattr(child, "elem_id", None) or getattr(child, "elem_classes", None) for child in screen.children]
+    assert [o for o in order if o in ("start-text", "camera", ["start-actions"], "start-note", "faces-heading",
+                                      "faces")] == ["start-text", "camera", ["start-actions"], "start-note",
+                                                    "faces-heading", "faces"]
+    assert by_id(demo, "faces-heading").value == '<h2 class="faces-heading">Could you be one of them?</h2>'
+    assert by_id(demo, "take-photo").parent is by_id(demo, "upload").parent  # side by side
     assert "(" + app.OPEN_CAMERA + ")()" in app.ON_LOAD  # it opens when the page opens
     assert by_id(demo, "start-screen").visible is True
     assert [by_id(demo, i).visible for i in ("faceoff", "result-screen")] == [False, False]
@@ -489,7 +499,7 @@ def test_faceoff_photos_are_side_by_side_with_the_circle_in_its_own_column():
     assert by_id(demo, "you") in left.children
     assert by_id(demo, "twin") in right.children and by_id(demo, "twin-caption") in right.children
     # the same size: 440 px high, and both columns share the width equally
-    assert by_id(demo, "twin").height == by_id(demo, "camera").height == 440
+    assert by_id(demo, "twin").height == 440
     assert re.search(r"\.you-photo \{[^}]*height: 440px", app.CSS)
     assert re.search(r"\.faceoff > \.column \{ flex: 1 1 0 !important;", app.CSS)
     # the circle is not laid over the photos, so it never covers a face
@@ -807,3 +817,98 @@ def test_well_known_does_not_break_at_the_hyphen():
     assert app.start_html(119).count('class="nowrap"') == 1
     assert '<span class="nowrap">well-known</span>' in app.heading("You look most like", "Ann-Marie A", "among 119 well-known celebrities")
     assert "Ann-Marie A</h1>" in app.heading("x", "Ann-Marie A")  # the name itself is unchanged
+
+
+def test_start_screen_is_one_centered_column_that_fits_the_window():
+    css = app.CSS
+    start = re.search(r"\.start-screen \{([^}]*)\}", css).group(1)
+    assert "max-width: 1100px" in start and "text-align: center" in start
+    # the camera and the photo row are sized with the window height, so the page fits without scrolling
+    assert "--cam-h: clamp(200px, calc(73dvh - 235px), 620px)" in start and "--face: clamp(48px, 8.5dvh, 92px)" in start
+    assert re.search(r"\.start-label \{[^}]*letter-spacing: 3px; text-transform: uppercase;\s*color: #7a4a63", css)
+    assert re.search(r"\.start-actions \{ justify-content: center", css)
+    assert "#start-screen:has(.start-note) #faces-heading { display: none !important; }" in css
+    assert ".gradio-container { width: 100% !important; max-width: 1280px" in css
+    phone = css[css.index("@media (max-width: 760px)"):]
+    assert "grid-template-columns: repeat(4, var(--face))" in phone  # on a phone: two rows of 4
+
+
+def test_camera_preview_fills_a_rounded_box_with_a_face_guide():
+    css = app.CSS
+    camera = re.search(r"#camera \{([^}]*)\}", css).group(1)
+    assert "border: 3px solid #98a77a !important" in camera and "border-radius: 28px !important" in camera
+    assert "overflow: hidden !important" in camera and "aspect-ratio: 16 / 10" in camera
+    assert "width: min(100%, calc(var(--cam-h) * 16 / 10))" in camera
+    assert re.search(r"#camera video \{[^}]*object-fit: cover !important", css)  # no white bars
+    oval = re.search(r"#camera::before \{([^}]*)\}", css).group(1)
+    assert "border: 3px dashed rgba(255, 255, 255, 0.75)" in oval and "border-radius: 50%" in oval
+    assert "pointer-events: none" in oval
+    assert re.search(r'#camera::after \{ content: "Put your face here";', css)
+    assert "#camera .capture-button, #camera .button-wrap, #camera .top-panel { display: none !important; }" in css
+    assert ".countdown { position: absolute; inset: 0; z-index: 10;" in css  # above the oval (z-index 5)
+    assert "tile" not in (by_id(app.build_demo(fake_matchers(), you_photo=fake_you), "camera").elem_classes or [])
+
+
+def test_photo_row_has_8_different_random_people():
+    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    [load] = events_named(demo, "random_faces")
+    assert [tuple(t)[1] for t in load.targets] == ["load"]  # new people every time the page loads
+    assert load.outputs == [by_id(demo, "faces")] and load.show_progress == "hidden"
+    rows = [load.fn() for _ in range(20)]
+    people = [re.findall(r'<img alt="([^"]*)"', row) for row in rows]
+    for row, names in zip(rows, people):
+        assert len(names) == 8 and len(set(names)) == 8 and set(names) <= {f"Star {i}" for i in range(20)}
+        assert row.startswith('<ul class="faces-row" aria-label="Could you be one of them?">')
+        assert "<button" not in row and "data-name" not in row  # not clickable
+        assert row.count('src="data:image/jpeg;base64,') == 8
+    assert len({tuple(names) for names in people}) > 1  # random
+
+
+def test_photo_row_with_a_small_gallery_and_without_portraits():
+    class Few:
+        names = ["Ann A", "Bob B"]
+
+        @staticmethod
+        def portrait(name):
+            return np.zeros((8, 8, 3), np.uint8)
+
+    assert len(re.findall("<li>", app.faces_html(Few))) == 2  # all of them, not more
+    assert app.faces_html(object()) == ""
+    matchers = fake_matchers()
+    for rows in matchers.values():
+        for _, match in rows:
+            del match.names
+    ids = {getattr(b, "elem_id", None) for b in app.build_demo(matchers, you_photo=fake_you).blocks.values()}
+    assert not ids & {"faces", "faces-heading"}
+
+
+def test_portrait_is_the_most_typical_photo(tmp_path, fake_model, monkeypatch):
+    # Ann's photo p2 is far from her other photos (like a photo where the face points belong to someone else)
+    write_gallery(tmp_path, identities=("Ann_A", "Ann_A", "Ann_A", "Bob_B"))
+    gallery = dict(np.load(tmp_path / "pretrained.npz"))
+    near = np.eye(512)[0]
+    gallery["embeddings"] = np.stack([near, 0.9 * near + 0.1 * np.eye(512)[1], np.eye(512)[2], np.eye(512)[3]])
+    np.savez(tmp_path / "pretrained.npz", **gallery)
+    shown = []
+    monkeypatch.setattr(app, "show_photo", lambda path, aligned_dir, originals: (
+        shown.append(path) or np.zeros((300, 200, 3), np.uint8), None))
+    match = app.make_match(gallery_dir=tmp_path, aligned_dir=tmp_path)
+    assert match.names == ["Ann_A", "Bob_B"]
+    assert match.portrait("Ann_A").shape == (184, 184, 3) and shown == ["images/p0.jpg"]
+    match.portrait("Ann_A")
+    assert shown == ["images/p0.jpg"]  # made once per person
+
+
+def test_portrait_crop_is_square_around_the_face():
+    image = np.zeros((300, 400, 3), np.uint8)
+    image[80:120, 280:320] = 255  # the face
+    landmarks = np.array([[290.0, 95], [310, 95], [300, 105], [292, 112], [308, 112]])  # eye distance 20
+    crop = app.portrait_crop(image, landmarks, size=84)
+    assert crop.shape == (84, 84, 3)
+    assert crop[30:54, 30:54].mean() == 255 and crop[:8].mean() == 0  # the face in the middle, 84 px = 84 px
+    # near the edge the square moves into the photo; without face points the middle square
+    edge = np.array([[5.0, 5], [25, 5], [15, 15], [7, 22], [23, 22]])
+    assert app.portrait_crop(image, edge, size=50).shape == (50, 50, 3)
+    middle = np.zeros((100, 200, 3), np.uint8)
+    middle[:, 50:150] = 255
+    assert app.portrait_crop(middle, None, size=100).mean() == 255
