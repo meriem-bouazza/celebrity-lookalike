@@ -101,7 +101,8 @@ def test_gallery_and_app_work_with_the_big_folder(setup, monkeypatch):
     match = app.make_match(gallery_dir=setup / "gallery" / "big", aligned_dir=setup / "big")
     results = match("photo.jpg")
     assert len(results) == 3
-    assert {label.split(" (")[0] for _, label in results} == {"Bill Gates", "Zoe Saldana", "Ann Lee"}
+    # "1. Ann Lee (0.41)" -> "Ann Lee"
+    assert {label.split(". ", 1)[1].split(" (")[0] for _, label in results} == {"Bill Gates", "Zoe Saldana", "Ann Lee"}
     assert all(image.shape == (112, 112, 3) for image, _ in results)
 
 

@@ -1,0 +1,30 @@
+% Related work (#90). Dataset numbers: results/celeba_counts.txt and results/lfw_counts.txt.
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Deep face embeddings.}
+DeepFace~\cite{taigman2014deepface} trained a deep network to classify several thousand people and used its features as a face representation.
+It came close to human accuracy on LFW.
+FaceNet~\cite{schroff2015facenet} learned the embedding directly with a triplet loss: a photo must be closer to another photo of the same person than to a photo of a different person, by a margin.
+Both methods need large training sets.
+Public datasets such as VGGFace2~\cite{cao2018vggface2}, collected from web image search, made such training possible outside large companies.
+The ready-made model in our demo was trained on VGGFace2~\cite{esler2019facenetpytorch}.
+
+\paragraph{Margin-based softmax losses.}
+Plain softmax with cross-entropy only asks that the correct class gets the highest score.
+It does not ask that the photos of one person lie close together, which is what retrieval needs.
+Margin-based losses normalize the class weights, and CosFace and ArcFace also the embeddings, so that the score depends on the angle between them.
+They then make the correct class harder to reach.
+SphereFace~\cite{liu2017sphereface} multiplies the angle by a factor, CosFace~\cite{wang2018cosface} subtracts a margin from the cosine, and ArcFace~\cite{deng2019arcface} adds a margin to the angle itself.
+All three report better results than plain softmax on large benchmarks.
+We start from the margin and scale given in the ArcFace paper.
+
+\paragraph{Few photos per person and retrieval.}
+Wang and Deng~\cite{wang2021survey} review deep face recognition, including open-set protocols, where the test people are not in the training data, and low-shot settings.
+We use an open-set protocol and vary the number of training photos per person while everything else stays fixed.
+We train and test on CelebA~\cite{liu2015celeba}, which has 202{,}599 photos of 10{,}177 people with 40 attributes but no names.
+The demo gallery uses LFW~\cite{huang2007lfw}, which has 13{,}233 photos of 5{,}749 named people.
+All faces are detected and aligned with MTCNN~\cite{zhang2016mtcnn}, which finds five face points.
+Retrieval with nearest neighbours has a known problem in high dimensions: some points are the nearest neighbour of many other points (``hubs'')~\cite{radovanovic2010hubs}.
+In a look-alike demo, a few gallery people could then be shown to many visitors.
+We check this for our demo with photos of LFW people who are in no gallery: we count how many gallery people are ever chosen as twin, which ones are chosen most often, and a Gini value of these counts ([RESULT \#105]).

@@ -1,5 +1,8 @@
 """Test for app/app.py, offline (untrained face model, tiny fake gallery)."""
 
+import base64
+import json
+import re
 import sys
 from pathlib import Path
 
@@ -11,19 +14,27 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 import app  # noqa: E402
 
+from whoisit import score_distribution  # noqa: E402
+from whoisit.data.align import TEMPLATE_112, load_image  # noqa: E402
+from whoisit.data.preprocess import LANDMARK_COLUMNS  # noqa: E402
 from whoisit.gallery import embed_pretrained, load_pretrained  # noqa: E402
 
 
-def write_gallery(folder):
-    # 4 gallery photos of 3 people; embeddings only need norm 1
+def name_of(caption):
+    # "2. Ann A (0.41)" or "2. Ann A · 59 % look-alike" -> "Ann A"
+    return re.split(r" \(| · ", caption.split(". ", 1)[1])[0]
+
+
+def write_gallery(folder, identities=("Ann_A", "Ann_A", "Bob_B", "Cy_C")):
+    # by default 4 gallery photos of 3 people; embeddings only need norm 1
     rng = np.random.default_rng(0)
-    paths = [f"images/p{i}.jpg" for i in range(4)]
+    paths = [f"images/p{i}.jpg" for i in range(len(identities))]
     for path in paths:
         (folder / path).parent.mkdir(parents=True, exist_ok=True)
         cv2.imwrite(str(folder / path), rng.integers(0, 256, (112, 112, 3), dtype=np.uint8))
-    embeddings = rng.normal(size=(4, 512))
+    embeddings = rng.normal(size=(len(identities), 512))
     np.savez(folder / "pretrained.npz", embeddings=embeddings / np.linalg.norm(embeddings, axis=1, keepdims=True),
-             identities=np.array(["Ann_A", "Ann_A", "Bob_B", "Cy_C"]), image_paths=np.array(paths))
+             identities=np.array(identities), image_paths=np.array(paths))
 
 
 @pytest.fixture
@@ -41,8 +52,16 @@ def test_match_returns_three_different_people(match, lfw_people):
     result = match(str(next(iter(lfw_people.values()))[0]))
     captions = [caption for _, caption in result]
     assert len(result) == 3
-    assert {c.split(" (")[0] for c in captions} == {"Ann A", "Bob B", "Cy C"}
+    assert {name_of(c) for c in captions} == {"Ann A", "Bob B", "Cy C"}
     assert all(image.shape == (112, 112, 3) for image, _ in result)
+
+
+def test_look_alikes_are_numbered_best_first(match, lfw_people):
+    # "1. Ann A (0.41)", "2. ...", "3. ...": rank and score, the best match first (#106)
+    captions = [caption for _, caption in match(str(next(iter(lfw_people.values()))[0]))]
+    assert [caption.split(". ", 1)[0] for caption in captions] == ["1", "2", "3"]
+    scores = [float(caption.rsplit("(", 1)[1].rstrip(")")) for caption in captions]
+    assert scores == sorted(scores, reverse=True)
 
 
 def test_gallery_and_aligned_dir_default_to_lfw():
@@ -57,17 +76,21 @@ def test_big_gallery_defaults():
     assert (args.big_gallery_dir, args.big_aligned_dir) == (Path("data/gallery/big"), Path("data/aligned/big"))
 
 
-def test_two_rows_with_big_gallery(tmp_path, fake_model, lfw_people):
+def test_one_row_from_the_celebrity_gallery_even_with_a_big_gallery(tmp_path, fake_model, lfw_people):
+    # #120: the twin and the other look-alikes all come from --gallery-dir, so the twin has the highest %
     celeb, big = tmp_path / "celeb", tmp_path / "big"
-    write_gallery(celeb)
+    write_gallery(celeb, ("Ann_A", "Ann_A", "Bob_B", "Cy_C", "Dee_D", "Eve_E"))
     write_gallery(big)
     args = app.parse_args(["--gallery-dir", str(celeb), "--aligned-dir", str(celeb),
                            "--big-gallery-dir", str(big), "--big-aligned-dir", str(big)])
     rows = app.make_rows(args)
     assert list(rows) == ["pretrained"]
-    assert [label for label, _ in rows["pretrained"]] == ["Most similar faces", "Your celebrity twin"]
-    photo = str(next(iter(lfw_people.values()))[0])
-    assert [len(match(photo)) for _, match in rows["pretrained"]] == [3, 1]
+    [(label, match)] = rows["pretrained"]
+    assert label == "Your Top 4 Look-Alikes" and match.people == 5
+    result = match(str(next(iter(lfw_people.values()))[0]))
+    assert len(result) == 4 and len({name_of(c) for _, c in result}) == 4  # places 1 to 4, four people
+    scores = [float(c.rsplit("(", 1)[1].rstrip(")")) for _, c in result]
+    assert scores == sorted(scores, reverse=True)
 
 
 def test_one_row_without_big_gallery(tmp_path, fake_model):
@@ -75,7 +98,7 @@ def test_one_row_without_big_gallery(tmp_path, fake_model):
     args = app.parse_args(["--gallery-dir", str(tmp_path), "--aligned-dir", str(tmp_path),
                            "--big-gallery-dir", str(tmp_path / "missing")])
     rows = app.make_rows(args)
-    assert [label for label, _ in rows["pretrained"]] == ["Your Top 3 Look-Alikes"]
+    assert [label for label, _ in rows["pretrained"]] == ["Your Top 4 Look-Alikes"]
 
 
 def test_main_stops_when_gallery_folder_has_no_gallery(tmp_path, monkeypatch):
@@ -113,6 +136,15 @@ def test_match_keeps_files_outside_upload_folder(match, lfw_people, tmp_path, mo
     assert photo.exists()
 
 
+def test_match_takes_a_live_frame_and_keeps_nothing(match, lfw_people):
+    app.last_face.clear()
+    frame = app.load_image(next(iter(lfw_people.values()))[0])  # a camera frame comes as an RGB array
+    assert len(match(frame)) == 3
+    assert app.last_face == {}  # a frame is never kept or written to disk
+    with pytest.raises(gr.Error):
+        match(np.zeros((200, 200, 3), dtype=np.uint8))
+
+
 def write_originals(folder):
     # meta.csv like preprocess.py writes it: Ann's originals relative to the start folder (like LFW),
     # Bob's relative to a root (like data/celeb_raw), Cy's original is missing
@@ -120,11 +152,12 @@ def write_originals(folder):
     for path, size in originals.items():
         (folder / path).parent.mkdir(parents=True, exist_ok=True)
         cv2.imwrite(str(folder / path), np.zeros((*size, 3), dtype=np.uint8))
-    rows = ["image_path,identity,source_path",
-            "images/p0.jpg,Ann_A,lfw/Ann_A/a0.jpg",
-            "images/p1.jpg,Ann_A,lfw/Ann_A/a1.jpg",
-            "images/p2.jpg,Bob_B,Bob_B/b.jpg",
-            "images/p3.jpg,Cy_C,Cy_C/missing.jpg"]
+    # only Ann's first photo has its 5 landmarks, as if they were missing for the others
+    rows = ["image_path,identity,source_path," + ",".join(LANDMARK_COLUMNS),
+            "images/p0.jpg,Ann_A,lfw/Ann_A/a0.jpg,10,20,30,20,20,30,12,40,28,40",
+            "images/p1.jpg,Ann_A,lfw/Ann_A/a1.jpg" + "," * 10,
+            "images/p2.jpg,Bob_B,Bob_B/b.jpg" + "," * 10,
+            "images/p3.jpg,Cy_C,Cy_C/missing.jpg" + "," * 10]
     (folder / "meta.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
 
 
@@ -134,7 +167,7 @@ def original_match(tmp_path, fake_model, monkeypatch):
     write_originals(tmp_path)
     monkeypatch.chdir(tmp_path)  # relative source_path is read from the start folder
     monkeypatch.setattr(app, "aligned_face", lambda photo, device: np.zeros((112, 112, 3), dtype=np.uint8))
-    return lambda: {caption.split(" (")[0]: image.shape for image, caption in
+    return lambda: {name_of(caption): image.shape for image, caption in
                     app.make_match(gallery_dir=tmp_path, aligned_dir=tmp_path,
                                    original_roots=(Path("."), tmp_path / "raw"))("photo.jpg")}
 
@@ -159,25 +192,723 @@ def test_matching_is_the_same_with_originals(original_match, tmp_path):
     assert {image.shape for image, _ in crops_only} == {(112, 112, 3)}
 
 
+def write_scale(folder, stranger_median, same_p90, model_name="pretrained"):
+    # same_median is in the real files, but the scale does not use it
+    scale = {"stranger_median": stranger_median, "same_median": same_p90 - 0.2, "same_p90": same_p90}
+    score_distribution.scale_path(folder, model_name).write_text(json.dumps(scale), encoding="utf-8")
+
+
+def test_scale_caption_keeps_names_and_order(original_match, tmp_path):
+    model = app.MODELS["pretrained"][0]("cpu")
+    make = lambda: app.make_match(gallery_dir=tmp_path, aligned_dir=tmp_path, model=model)("photo.jpg")  # noqa: E731
+    raw_only = make()
+    assert all(re.fullmatch(r".+ \(-?\d\.\d\d\)", caption) for _, caption in raw_only)  # no scale file: as before
+
+    # a wide scale, so the random fake scores are not all clipped
+    write_scale(tmp_path, -1.0, 1.0)
+    with_scale = make()
+    names = [caption.split(" (")[0] for _, caption in raw_only]
+    assert [caption.split(" · ")[0] for _, caption in with_scale] == names
+    values = [int(re.fullmatch(r".+ · (\d+) % look-alike", caption).group(1)) for _, caption in with_scale]
+    # each value from its raw score, best match first
+    scores = [float(caption.rsplit("(", 1)[1].rstrip(")")) for _, caption in raw_only]
+    assert values == [pytest.approx((score + 1) / 2 * 100, abs=1) for score in scores]
+    assert values == sorted(values, reverse=True)
+
+
+def test_caption_scale_and_clipping():
+    # 100 % at the 90th percentile of the same person, not at its median
+    scale = {"stranger_median": 0.1, "same_median": 0.35, "same_p90": 0.6}
+    assert app.caption("Ann_A", 0.4, scale) == "Ann A · 60 % look-alike"
+    assert app.caption("Ann_A", 0.1, scale) == "Ann A · 0 % look-alike"
+    assert app.caption("Ann_A", 0.6, scale) == "Ann A · 100 % look-alike"
+    # below the strangers and above the same person: clipped
+    assert app.caption("Ann_A", -0.3, scale) == "Ann A · 0 % look-alike"
+    assert app.caption("Ann_A", 0.95, scale) == "Ann A · 100 % look-alike"
+    assert app.caption("Ann_A", 0.4, None) == "Ann A (0.40)"
+
+
+def test_old_scale_file_shows_raw_score(original_match, tmp_path):
+    # a scale file from before same_p90 counts as missing, instead of an error
+    path = score_distribution.scale_path(tmp_path, "pretrained")
+    path.write_text(json.dumps({"stranger_median": 0.0, "same_median": 0.5}), encoding="utf-8")
+    result = app.make_match(gallery_dir=tmp_path, aligned_dir=tmp_path)("photo.jpg")
+    assert all("look-alike" not in caption for _, caption in result)
+
+
+@pytest.fixture
+def celeb_and_big(tmp_path, fake_model, monkeypatch):
+    # the same 4 gallery photos in both galleries, like Shakira's photos in big and celeb
+    celeb, big = tmp_path / "celeb", tmp_path / "big"
+    write_gallery(celeb)
+    write_gallery(big)
+    monkeypatch.setattr(app, "aligned_face", lambda photo, device: np.zeros((112, 112, 3), dtype=np.uint8))
+    args = app.parse_args(["--gallery-dir", str(celeb), "--aligned-dir", str(celeb),
+                           "--big-gallery-dir", str(big), "--big-aligned-dir", str(big)])
+    return celeb, big, args
+
+
+def test_the_scale_is_still_the_big_gallerys(celeb_and_big, monkeypatch):
+    # the % values do not change: one scale per model, from the big gallery, also though it is not shown
+    celeb, big, args = celeb_and_big
+    write_scale(big, -1.0, 1.0)
+    write_scale(celeb, -0.5, 0.2)  # a celeb scale must not be used
+    write_scale(big, 5.0, 6.0, model_name="ours")  # the other model's scale must not be used either
+    model = app.MODELS["pretrained"][0]("cpu")  # the fake model is random: use the same one everywhere
+    monkeypatch.setitem(app.MODELS, "pretrained", (lambda device: model, embed_pretrained))
+    [(_, match)] = app.make_rows(args)["pretrained"]
+    on_big_scale = app.make_match(gallery_dir=celeb, aligned_dir=celeb, k=4, model=model, scale_dir=big)
+    on_celeb_scale = app.make_match(gallery_dir=celeb, aligned_dir=celeb, k=4, model=model, scale_dir=celeb)
+    shown = [caption for _, caption in match("photo.jpg")]
+    assert shown == [caption for _, caption in on_big_scale("photo.jpg")]
+    assert shown != [caption for _, caption in on_celeb_scale("photo.jpg")]
+    assert all(re.fullmatch(r".+ · \d+ % look-alike", c) for c in shown) and not all(c.endswith(" 0 % look-alike") for c in shown)
+
+
+def test_no_big_scale_shows_raw_score(celeb_and_big):
+    celeb, _, args = celeb_and_big
+    write_scale(celeb, -1.0, 1.0)  # the celeb scale is not used by the app
+    [(_, match)] = app.make_rows(args)["pretrained"]
+    assert all("look-alike" not in caption for _, caption in match("photo.jpg"))
+
+
+def test_one_row_uses_the_big_gallery_scale(tmp_path, fake_model, monkeypatch):
+    # without big pretrained.npz, a scale in the big folder is still used
+    big = tmp_path / "big"
+    big.mkdir()
+    write_scale(big, -1.0, 1.0)
+    write_gallery(tmp_path)
+    monkeypatch.setattr(app, "aligned_face", lambda photo, device: np.zeros((112, 112, 3), dtype=np.uint8))
+    args = app.parse_args(["--gallery-dir", str(tmp_path), "--aligned-dir", str(tmp_path),
+                           "--big-gallery-dir", str(big)])
+    [(label, match)] = app.make_rows(args)["pretrained"]
+    assert label == "Your Top 4 Look-Alikes"
+    assert all("look-alike" in caption for _, caption in match("photo.jpg"))
+
+
 def test_no_meta_csv_means_crops(tmp_path):
     assert app.original_photos(tmp_path) == {}
 
 
-def test_rows_have_the_same_layout_and_show_whole_photos():
-    # the celebrity twin (1 photo) must not be stretched over the full width
-    for label in ["Most similar faces", "Your celebrity twin"]:
-        row = app.result_gallery(label)
-        assert (row.label, row.columns, row.fit_columns, row.object_fit) == (label, 3, False, "contain")
+def fake_matchers(models=("pretrained", "ours"), rows=("Your Top 4 Look-Alikes",)):
+    # each match returns 4 people named after its model, so a test sees which part gets which result
+    matchers = {name: [(label, lambda photo, points=False, name=name:
+                        [(np.zeros((8, 8, 3), np.uint8), f"{i}. {name}/p{i} · {51 - i} % look-alike") for i in range(1, 5)])
+                       for label in rows] for name in models}
+    for name in models:
+        for _, match in matchers[name]:
+            match.people = 119
+            match.names = [f"Star {i}" for i in range(20)]  # the people of the photo row on the start screen
+            match.portrait = lambda person: np.zeros((8, 8, 3), np.uint8)
+    return matchers
 
 
-def test_examples_are_lfw_people_outside_the_gallery(tmp_path):
-    photos = {"A_A": 1, "B_B": 2, "C_C": 1, "D_D": 1}
-    rows = ["image_path,identity"]
-    for name, count in photos.items():
-        for i in range(count):
-            path = tmp_path / f"{name}_{i}.jpg"
-            path.touch()
-            rows.append(f"{path},{name}")
-    (tmp_path / "meta.csv").write_text("\n".join(rows))
-    examples = app.example_photos(tmp_path / "meta.csv", k=2)
-    assert examples == [str(tmp_path / "A_A_0.jpg"), str(tmp_path / "C_C_0.jpg")]
+def fake_you(photo, points):
+    return np.full((8, 8, 3), 255 if points else 0, np.uint8)
+
+
+FRAME = np.zeros((8, 8, 3), np.uint8)
+
+
+def events_named(demo, name):
+    return [f for f in demo.fns.values() if getattr(f.fn, "__name__", "") == name]
+
+
+def event_named(demo, name):
+    return events_named(demo, name)[0]
+
+
+def index_of(demo, event):
+    return next(i for i, f in demo.fns.items() if f is event)
+
+
+def by_id(demo, elem_id):
+    [block] = [b for b in demo.blocks.values() if getattr(b, "elem_id", None) == elem_id]
+    return block
+
+
+def inputs_of_show(demo):
+    """state, model, you, pick: the inputs of show()"""
+    return event_named(demo, "show").inputs
+
+
+def screen_of(demo, out):
+    """Which screen an event's output shows: "start" or "result"."""
+    visible = {name: out[by_id(demo, elem_id)]["visible"] for name, elem_id in
+               [("start", "start-screen"), ("faceoff", "faceoff"), ("result", "result-screen")]}
+    [name] = [name for name in ("start", "result") if visible[name]]
+    assert visible["faceoff"] is (name == "result")  # the face-off belongs to the result screen
+    return name
+
+
+def found_for(demo, photo="photo.jpg"):
+    """The stored results of one upload, as uploaded() puts them into the state."""
+    return run(demo, "uploaded", photo)[inputs_of_show(demo)[0]]
+
+
+def show(demo, found, model="pretrained", you="photo.jpg", picked=None):
+    """What show() draws; by default for an uploaded photo."""
+    return event_named(demo, "show").fn(found, model, you, picked)
+
+
+def steps(demo, name, *args):
+    """All outputs of a photo event: first "Looking for your twin …", then the result."""
+    return list(event_named(demo, name).fn(*args))
+
+
+def run(demo, name, *args):
+    """The last output of a photo event: the result, or the note."""
+    return steps(demo, name, *args)[-1]
+
+
+def photo_uri(image=None):
+    """A camera photo as TAKE_PHOTO sends it: a JPEG data: URI."""
+    image = np.full((60, 80, 3), 120, np.uint8) if image is None else image
+    return "data:image/jpeg;base64," + base64.b64encode(cv2.imencode(".jpg", image)[1].tobytes()).decode()
+
+
+def no_face_demo():
+    def no_face(photo, points=False):
+        raise gr.Error("No face found.")
+    return app.build_demo({"pretrained": [("Your Top 4 Look-Alikes", no_face)]}, you_photo=fake_you)
+
+
+def test_header_and_start_screen():
+    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    html_values = [str(b.value) for b in demo.blocks.values() if isinstance(b, gr.HTML)]
+    assert demo.title == "Who is it?" and any('class="brand">Who is it?' in v for v in html_values)
+    assert any("Your photo is not saved" in v for v in html_values)
+    start = by_id(demo, "start-text").value
+    assert "Which celebrity do you look like?" in start
+    assert 'Look into the camera. An AI compares your face with 119 <span class="nowrap">well-known</span> celebrities and finds your twin.' in start
+    assert by_id(demo, "take-photo").value == "Take a photo"
+    upload = by_id(demo, "upload")
+    assert isinstance(upload, gr.UploadButton) and upload.label == "or upload a photo" and "link-button" in upload.elem_classes
+    # the webcam preview on the right; Gradio's own capture button is hidden, "Take a photo" takes the photo
+    assert start.startswith('<p class="start-label">Face AI demo</p><h1 class="start-heading">')  # FACE AI DEMO in CSS
+    camera = by_id(demo, "camera")
+    assert isinstance(camera, gr.Image) and camera.sources == ["webcam"] and not camera.streaming
+    # one centered column, top to bottom: texts, camera, buttons, note, the photo row
+    screen = by_id(demo, "start-screen")
+    assert isinstance(screen, gr.Column)
+    order = [getattr(child, "elem_id", None) or getattr(child, "elem_classes", None) for child in screen.children]
+    assert [o for o in order if o in ("start-text", "camera", ["start-actions"], "start-note", "faces-heading",
+                                      "faces")] == ["start-text", "camera", ["start-actions"], "start-note",
+                                                    "faces-heading", "faces"]
+    assert by_id(demo, "faces-heading").value == '<h2 class="faces-heading">Could you be one of them?</h2>'
+    assert by_id(demo, "take-photo").parent is by_id(demo, "upload").parent  # side by side
+    assert "(" + app.OPEN_CAMERA + ")()" in app.ON_LOAD  # it opens when the page opens
+    assert by_id(demo, "start-screen").visible is True
+    assert [by_id(demo, i).visible for i in ("faceoff", "result-screen")] == [False, False]
+    assert not any(isinstance(b, (gr.Tab, gr.Gallery, gr.Dataset, gr.Radio)) for b in demo.blocks.values())
+    assert demo.delete_cache == (300, 300)  # Gradio's file cache is still emptied every 5 minutes
+
+
+def test_no_live_mode():
+    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    ids = {getattr(b, "elem_id", None) for b in demo.blocks.values()}
+    assert not ids & {"start-camera", "live", "live-view", "live-bar", "keep", "stop"}
+    assert not any(getattr(b, "streaming", False) for b in demo.blocks.values())
+    assert not hasattr(app, "START_CAMERA") and not hasattr(app, "live_frame")
+    assert not any(key in app.TEXT for key in ("start_camera", "keep", "stop", "live_twin", "face_found"))
+
+
+def test_result_screen_texts():
+    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    assert by_id(demo, "try-again").value == "Try again"
+    assert by_id(demo, "model").value == "What does our own model say?" and by_id(demo, "model").visible is True
+    points = by_id(demo, "points")
+    assert isinstance(points, gr.Checkbox) and points.label == "Show face points"
+    result = by_id(demo, "result-screen")
+    assert points.parent.parent is result and by_id(demo, "model").parent.parent is result  # result screen only
+    footnote = [str(b.value) for b in demo.blocks.values() if isinstance(b, gr.HTML) and "footnote" in str(b.value)]
+    assert footnote == ['<p class="footnote">0&nbsp;% = like two strangers, 100&nbsp;% = like two photos of the same person.</p>']
+    assert by_id(demo, "twin").label == "Your twin" and by_id(demo, "twin").alt_text == "Your twin"
+
+
+def test_no_examples():
+    assert not hasattr(app, "example_photos") and "examples" not in app.TEXT
+    assert "examples" not in app.build_demo.__code__.co_varnames
+
+
+def test_all_visible_texts_are_in_one_english_dict():
+    for key, text in {"take_photo": "Take a photo", "upload": "or upload a photo", "try_again": "Try again",
+                      "to_ours": "What does our own model say?", "to_pretrained": "Show the ready-made model",
+                      "no_face": "No face found. Try again with your face in the middle.", "kicker": "Similar",
+                      "also": "Also looks like · tap to swap", "result_lead": "You look most like",
+                      "twin_source": "among {n} well-known celebrities"}.items():
+        assert app.TEXT[key] == text
+    german = re.compile(r"[äöüß]|\b(Foto|Kamera|Zwilling|Gesicht|unter|Neu|Modell)\b")
+    assert not [text for text in app.TEXT.values() if isinstance(text, str) and german.search(text)]
+
+
+def test_page_and_gradio_texts_are_english():
+    assert "document.documentElement.lang = 'en'" in app.ON_LOAD
+    # Gradio's own texts follow the browser's language; i18n gives them English texts in every language
+    translations = app.ENGLISH.translations_dict
+    assert set(translations) == set(app.GRADIO_LANGUAGES) and "de" in translations and "en" not in translations
+    assert all(texts is app.GRADIO_TEXTS for texts in translations.values())
+    assert app.GRADIO_TEXTS["upload_text.drop_image"] == "Drop Image Here" and app.GRADIO_TEXTS["common.error"] == "Error"
+    assert app.GRADIO_TEXTS["audio.stop"] == "Stop" and app.GRADIO_TEXTS["audio.record"] == "Record"  # the webcam
+    assert all("." in key and isinstance(text, str) for key, text in app.GRADIO_TEXTS.items())  # flat keys only
+
+
+def test_colors_fonts_and_footer():
+    assert (app.PAGE, app.TEXT_COLOR, app.MUTED, app.ACCENT, app.LINE, app.SAGE) == (
+        "#fbf9fa", "#3e2333", "#6e5563", "#7a4a63", "#e6dce1", "#98a77a")
+    css = app.CSS
+    assert "background: #fbf9fa !important" in css
+    # photo areas white with a thin border, no big colored areas
+    assert re.search(r"\.tile \{ background: #ffffff !important; border: 2px solid #e6dce1", css)
+    assert re.search(r"\.you-photo \{[^}]*background: #ffffff;[^}]*border: 2px solid #e6dce1", css)
+    assert re.search(r"\.tile-twin \{ border-color: #98a77a", css)  # the twin: 2px sage
+    assert re.search(r"\.score-circle \{[^}]*background: #ffffff; border: 4px solid #98a77a", css)
+    assert re.search(r"\.score-circle \.pct \{[^}]*color: #7a4a63", css)
+    assert re.search(r"\.find-button \{[^}]*background: #7a4a63 !important; color: #FFFFFF", css)
+    assert not re.search(r"#cbb9c2|#bcc8a6|#f3f6ef|#f6f2f4", css)  # the old colored areas are gone
+    # Space Grotesk for the title, headings, buttons, names and %; Inter for text
+    grotesk = css.split("{")[css.split("{").index(next(p for p in css.split("{") if "font-family: 'Space Grotesk'" in p)) - 1]
+    for selector in (".brand", ".start-heading", ".twin-name", ".pct", ".also-item b", ".countdown", ".find-button",
+                     ".pill-button"):
+        assert selector in grotesk
+    assert "Space+Grotesk:wght@700" in app.FONTS and "family=Inter" in app.FONTS and "'Inter'" in css
+    assert re.search(r"footer \{ display: none !important; \}", css)  # no API link, "built with Gradio", settings
+
+
+def contrast(a, b):
+    def luminance(color):
+        c = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    high, low = sorted([luminance(a), luminance(b)], reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def test_text_contrast_is_at_least_4_5():
+    pairs = [(app.TEXT_COLOR, app.PAGE), (app.TEXT_COLOR, app.WHITE), (app.MUTED, app.PAGE), (app.MUTED, app.WHITE),
+             ("#FFFFFF", app.ACCENT), ("#FFFFFF", "#663d53"), (app.ACCENT, app.WHITE), (app.ACCENT, app.PAGE),
+             (app.ACCENT, "#f3edf0"), (app.TEXT_COLOR, "#f3edf0")]
+    assert all(contrast(text, background) >= 4.5 for text, background in pairs)
+    assert contrast(app.MUTED, app.WHITE) >= 3  # the border of the look-alike buttons (a control needs 3:1)
+
+
+def test_faceoff_photos_are_side_by_side_with_the_circle_in_its_own_column():
+    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    left, middle, right = by_id(demo, "faceoff").children
+    assert isinstance(left, gr.Column) and isinstance(right, gr.Column) and middle is by_id(demo, "badge")
+    assert by_id(demo, "you") in left.children
+    assert by_id(demo, "twin") in right.children and by_id(demo, "twin-caption") in right.children
+    # the same size: 440 px high, and both columns share the width equally
+    assert by_id(demo, "twin").height == 440
+    assert re.search(r"\.you-photo \{[^}]*height: 440px", app.CSS)
+    assert re.search(r"\.faceoff > \.column \{ flex: 1 1 0 !important;", app.CSS)
+    # the circle is not laid over the photos, so it never covers a face
+    badge_css = re.search(r"\.score-badge \{([^}]*)\}", app.CSS).group(1)
+    assert "absolute" not in badge_css and "flex: 0 0 184px" in badge_css
+
+
+def test_one_model_needs_no_model_button():
+    demo = app.build_demo(fake_matchers(models=("pretrained",)), you_photo=fake_you)
+    assert by_id(demo, "model").visible is False
+
+
+def test_take_a_photo_goes_to_the_result():
+    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    state, model, you, pick = inputs_of_show(demo)
+    take = event_named(demo, "take_photo")
+    assert (by_id(demo, "take-photo")._id, "click") in [tuple(t) for t in take.targets]
+    # the countdown and the photo happen in the browser; the photo comes as a data: URI in a hidden textbox
+    assert take.js == app.TAKE_PHOTO and "[3, 2, 1]" in app.TAKE_PHOTO and "toDataURL('image/jpeg'" in app.TAKE_PHOTO
+    [hidden] = take.inputs
+    assert isinstance(hidden, gr.Textbox) and hidden.visible is False
+    out = run(demo, "take_photo", photo_uri())
+    assert screen_of(demo, out) == "result" and out[pick] is None and by_id(demo, "start-note") in out
+    assert out[by_id(demo, "start-note")] == ""
+    assert isinstance(out[you], np.ndarray) and out[you].shape == (60, 80, 3)  # in memory, not a file
+    assert set(out[state]) == {"pretrained", "ours"}  # one search, both models
+    assert out[by_id(demo, "you")].startswith('<img class="you-photo" alt="You" src="data:image/jpeg;base64,')
+    assert any(s.trigger_after == index_of(demo, take) for s in events_named(demo, "show"))
+    out = show(demo, out[state], you=out[you])  # show() then draws the result
+    assert "pretrained/p1" in out[by_id(demo, "title")] and "50&nbsp;%" in out[by_id(demo, "badge")]
+
+
+def test_decode_photo():
+    image = np.zeros((20, 30, 3), np.uint8)
+    image[:, :, 2] = 255  # red in OpenCV's BGR order, so a swap of red and blue would show
+    decoded = app.decode_photo(photo_uri(image))
+    assert decoded.shape == (20, 30, 3) and decoded[..., 0].mean() > 200 and decoded[..., 2].mean() < 50
+    assert app.decode_photo("") is None and app.decode_photo(None) is None
+    assert app.decode_photo("data:image/jpeg;base64,bm90IGFuIGltYWdl") is None  # not an image
+
+
+def test_no_face_stays_on_the_start_screen_with_a_note():
+    demo = no_face_demo()
+    note = by_id(demo, "start-note")
+    for out in (run(demo, "take_photo", photo_uri()), run(demo, "uploaded", "photo.jpg")):
+        assert list(out) == [note]  # no screen change
+        assert out[note] == ('<p class="start-note" role="alert">'
+                             'No face found. Try again with your face in the middle.</p>')
+
+
+def test_camera_not_ready():
+    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    out = run(demo, "take_photo", "")  # TAKE_PHOTO sends "" without a running camera
+    assert list(out) == [by_id(demo, "start-note")] and "The camera is not ready" in out[by_id(demo, "start-note")]
+
+
+def test_upload_goes_to_the_result():
+    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    state, model, you, pick = inputs_of_show(demo)
+    uploaded = event_named(demo, "uploaded")
+    assert (by_id(demo, "upload")._id, "upload") in [tuple(t) for t in uploaded.targets]
+    out = run(demo, "uploaded", "photo.jpg")
+    assert screen_of(demo, out) == "result" and out[you] == "photo.jpg" and out[pick] is None
+    assert out[by_id(demo, "you")].startswith('<img class="you-photo"') and out[by_id(demo, "points")] is False
+    assert any(s.trigger_after == index_of(demo, uploaded) for s in events_named(demo, "show"))
+
+
+def test_try_again_goes_back_to_the_start_with_the_camera_ready():
+    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    state, model, you, pick = inputs_of_show(demo)
+    [again] = events_named(demo, "start_over")
+    assert (by_id(demo, "try-again")._id, "click") in [tuple(t) for t in again.targets]
+    out = again.fn()
+    assert screen_of(demo, out) == "start"
+    assert (out[state], out[pick], out[you], out[model]) == (None, None, None, "pretrained")
+    assert out[by_id(demo, "points")] is False and out[by_id(demo, "start-note")] == ""
+    assert out[by_id(demo, "model")] == "What does our own model say?"
+    # show() then clears the result, and the page opens the camera again
+    show_after = [s for s in events_named(demo, "show") if s.trigger_after == index_of(demo, again)]
+    assert show_after
+    assert any(f.js == app.OPEN_CAMERA and f.trigger_after == index_of(demo, show_after[0]) for f in demo.fns.values())
+    out = show(demo, None, you=None)
+    assert out[by_id(demo, "twin")] is None and out[by_id(demo, "badge")] == "" and out[by_id(demo, "also")] == ""
+
+
+def test_only_show_draws_the_result():
+    # the model button and the caption always show the same model: only show() (also when a live frame calls it)
+    # writes the result and the caption, and it runs after every event that changes the stored results
+    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    result = {by_id(demo, i) for i in ("twin", "badge", "title", "also", "twin-caption")}
+    state, model = inputs_of_show(demo)[:2]
+    shows = events_named(demo, "show")
+    for index, event in demo.fns.items():
+        if event in shows or event.fn is None:
+            continue
+        assert not result & set(event.outputs), event.fn.__name__
+        if state in event.outputs or model in event.outputs:
+            assert any(s.trigger_after == index for s in shows), event.fn.__name__
+    found = found_for(demo)
+    for name, label in app.MODEL_LABELS.items():
+        out = show(demo, found, name)
+        assert label in out[by_id(demo, "twin-caption")] and f"{name}/" in out[by_id(demo, "title")]
+        assert f"{name}/" in out[by_id(demo, "also")]
+
+
+def test_model_button_switches_and_back():
+    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    switch = event_named(demo, "switch_model")
+    model = inputs_of_show(demo)[1]
+    out = switch.fn("pretrained")
+    assert out[model] == "ours" and out[by_id(demo, "model")] == "Show the ready-made model"
+    out = switch.fn("ours")
+    assert out[model] == "pretrained" and out[by_id(demo, "model")] == "What does our own model say?"
+    found = found_for(demo)
+    assert "Our model" in show(demo, found, "ours")[by_id(demo, "twin-caption")]
+    assert "ours/p1" in show(demo, found, "ours")[by_id(demo, "title")]
+
+
+def test_empty_input_always_clears_the_result():
+    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    found = found_for(demo)
+    assert "50&nbsp;%" in show(demo, found)[by_id(demo, "badge")]
+    out = show(demo, found, you=None)  # a result is stored, but the photo is gone
+    assert out[by_id(demo, "twin")] is None and out[by_id(demo, "badge")] == "" and out[by_id(demo, "title")] == ""
+
+
+def test_twin_and_look_alikes_come_from_the_same_celebrities():
+    # #120: places 2 to 4 of the celebrity gallery, sorted by %, so the twin always has the highest %
+    def match(photo, points=False):
+        return [(np.zeros((8, 8, 3), np.uint8), f"{i}. {n} · {70 - i} % look-alike")
+                for i, n in enumerate(["Ann A", "Bob B", "Cy C", "Dee D"], 1)]
+    match.people = 119
+    demo = app.build_demo({"pretrained": [("Your Top 4 Look-Alikes", match)]}, you_photo=fake_you)
+    out = show(demo, found_for(demo))
+    assert "Ann A" in out[by_id(demo, "title")] and 'among 119 <span class="nowrap">well-known</span> celebrities' in out[by_id(demo, "title")]
+    also = out[by_id(demo, "also")]
+    assert re.findall(r'data-name="([^"]+)"', also) == ["Bob B", "Cy C", "Dee D"]
+    percents = [int(p) for p in re.findall(r"(\d+)&nbsp;%", also)]
+    assert percents == sorted(percents, reverse=True) and max(percents) < 69  # the twin (69 %) is the highest
+    assert "Also looks like · tap to swap" in also and "among" not in also and "1,747" not in also
+    assert "1,747" not in by_id(demo, "start-text").value
+    assert '119 <span class="nowrap">well-known</span> celebrities' in by_id(demo, "start-text").value
+    assert not any(key in app.TEXT for key in ("also_source", "one_source"))
+
+
+def pick_demo():
+    # two models with different people, so a model switch can be tested
+    def row(names):
+        def match(photo, points=False):
+            return [(np.full((8, 8, 3), i, np.uint8), f"{i}. {n} · {70 - i} % look-alike") for i, n in enumerate(names, 1)]
+        match.people = 119
+        return match
+    rows = {"pretrained": ["Ann A", "Bob B", "Cy C", "Dee D"], "ours": ["Gus G", "Bob B", "Eve E", "Fay F"]}
+    return app.build_demo({name: [("Your Top 4 Look-Alikes", row(names))] for name, names in rows.items()},
+                          you_photo=fake_you)
+
+
+def test_a_tap_on_a_look_alike_swaps_them_with_the_twin():
+    demo = pick_demo()
+    pick = inputs_of_show(demo)[3]
+    choose = event_named(demo, "choose")
+    also = by_id(demo, "also")
+    assert (also._id, "click") in [tuple(t) for t in choose.targets] and choose.outputs == [pick]
+    assert also.js_on_load == app.PICK_JS and "button[data-name]" in app.PICK_JS
+    assert any(s.trigger_after == index_of(demo, choose) for s in events_named(demo, "show"))
+    picked = choose.fn(gr.EventData(None, {"name": "Cy C"}))
+    assert picked == "Cy C"
+    found = found_for(demo)
+    out = show(demo, found, picked=picked)
+    title, listed = out[by_id(demo, "title")], out[by_id(demo, "also")]
+    assert "Cy C" in title and "You also look like" in title and 'among 119 <span class="nowrap">well-known</span> celebrities' in title
+    assert "67&nbsp;%" in out[by_id(demo, "badge")] and out[by_id(demo, "twin")].max() == 3  # Cy C's % and photo
+    # the old twin takes Cy C's place in the list, so a tap brings them back
+    assert re.findall(r'data-name="([^"]+)"', listed) == ["Bob B", "Ann A", "Dee D"]
+    out = show(demo, found, picked="Ann A")
+    assert "You look most like" in out[by_id(demo, "title")] and 'among 119 <span class="nowrap">well-known</span> celebrities' in out[by_id(demo, "title")]
+    # the other model does not have Cy C: it shows its own twin, and the caption its own model
+    out = show(demo, found, "ours", picked=picked)
+    assert "Gus G" in out[by_id(demo, "title")] and "Our model" in out[by_id(demo, "twin-caption")]
+    assert "Bob B" in show(demo, found, "ours", picked="Bob B")[by_id(demo, "title")]  # in both lists: stays
+    # a new photo or "Try again" starts with the twin again
+    assert run(demo, "uploaded", "photo.jpg")[pick] is None and event_named(demo, "start_over").fn()[pick] is None
+    assert run(demo, "take_photo", photo_uri())[pick] is None
+
+
+def test_look_alikes_are_real_buttons():
+    image = np.zeros((40, 30, 3), np.uint8)
+    out = app.look_alike_list([(image, '2. <i>Bob "B" · 61 % look-alike'), (image, "3. Cy (0.40)")], "among all 9 people")
+    assert out.count('<button type="button" class="also-item"') == 2  # Tab, Enter and Space work
+    assert 'data-name="&lt;i&gt;Bob &quot;B&quot;"' in out
+    assert out.count('src="data:image/jpeg;base64,') == 2 and 'alt=""' in out
+    assert "61&nbsp;%" in out and "among all 9 people" in out and "Cy (0.40)" in out
+    assert app.look_alike_list([]) == ""
+    assert re.search(r"\.also-item:focus-visible \{[^}]*outline", app.CSS)
+
+
+def test_one_row_shows_number_one_as_twin():
+    demo = app.build_demo(fake_matchers(models=("pretrained",)), you_photo=fake_you)
+    out = show(demo, found_for(demo))
+    assert "pretrained/p1" in out[by_id(demo, "title")]
+    assert re.findall(r'data-name="([^"]+)"', out[by_id(demo, "also")]) == ["pretrained/p2", "pretrained/p3", "pretrained/p4"]
+
+
+def test_face_points_switch_redraws_on_the_result_screen():
+    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    box = by_id(demo, "points")
+    redraw = event_named(demo, "redraw")
+    assert (box._id, "input") in [tuple(t) for t in redraw.targets]  # only a click, not a change from the code
+    found = found_for(demo)
+    out = redraw.fn(found, "photo.jpg", True)
+    you_view = out[by_id(demo, "you")]
+    jpeg = np.frombuffer(base64.b64decode(you_view.split("base64,")[1].split('"')[0]), np.uint8)
+    assert cv2.imdecode(jpeg, cv2.IMREAD_COLOR).min() > 200  # your photo with points (fake_you: white)
+    assert inputs_of_show(demo)[3] not in out  # a tapped look-alike stays in the twin's place
+    assert redraw.fn(None, "photo.jpg", True) == {redraw.inputs[0]: gr.skip()}  # no result: only the switch
+    assert any(s.trigger_after == index_of(demo, redraw) for s in events_named(demo, "show"))
+
+
+def test_face_off_one_row_and_two_rows():
+    a, b, c, d = (np.full((4, 4, 3), i, np.uint8) for i in range(4))
+    top3 = [(a, "1. Ann A · 72 % look-alike"), (b, "2. Bob B · 60 % look-alike"), (c, "3. Cy C · 51 % look-alike")]
+    twin, badge, title, also, name = app.face_off([top3])
+    assert twin is a and "72&nbsp;%" in badge and "Similar" in badge and "Ann A" in title and "<h1" in title
+    assert also == top3[1:] and name == "Ann A"
+    twin, badge, title, also, name = app.face_off([top3, [(d, "1. Dee D · 64 % look-alike")]],
+                                                  "among 119 well-known celebrities")
+    assert twin is d and "64&nbsp;%" in badge and "Dee D" in title and also == top3
+    assert 'among 119 <span class="nowrap">well-known</span> celebrities' in title
+    assert app.face_off([top3, [(d, "1. Bob B · 60 % look-alike")]])[3] == [top3[0], top3[2]]  # twin in the big top 3
+    # a picked person swaps places with the twin
+    twin, badge, title, also, name = app.face_off([top3, [(d, "1. Dee D · 64 % look-alike")]], "celebs", "all", "Bob B")
+    assert twin is b and "60&nbsp;%" in badge and name == "Bob B" and "all" in title
+    assert [text for _, text in also] == [top3[0][1], "1. Dee D · 64 % look-alike", top3[2][1]]
+    assert app.face_off([top3], pick="Nobody")[0] is a  # a name that is not in the list is ignored
+
+
+def test_face_off_raw_score_and_escaping():
+    image = np.zeros((4, 4, 3), np.uint8)
+    _, badge, title, _, _ = app.face_off([[(image, "1. <b>Ann (0.41)")]])
+    assert badge == ""  # no scale file: no % circle, the raw score stays in the name
+    assert "&lt;b&gt;Ann (0.41)" in title
+
+
+def test_you_photo_and_note_html():
+    assert app.you_html(np.zeros((10, 10, 3), np.uint8)).startswith('<img class="you-photo" alt="You" src="data:image/jpeg;base64,')
+    assert app.note_html("") == "" and 'role="alert"' in app.note_html("<b>x") and "&lt;b&gt;x" in app.note_html("<b>x")
+
+
+def test_draw_points_marks_the_five_points_and_keeps_input():
+    image = np.zeros((100, 100, 3), np.uint8)
+    points = np.array([[30, 40], [70, 40], [50, 55], [35, 75], [65, 75]], dtype=float)
+    marked = app.draw_points(image, points, "#2266C4")
+    assert image.max() == 0  # the input is not changed
+    assert marked.shape == image.shape
+    for x, y in points.astype(int):
+        assert tuple(marked[y, x]) == (0x22, 0x66, 0xC4)
+    assert tuple(marked[3, 3]) == (0, 0, 0)  # far from the face: untouched
+
+
+def test_photo_points_from_meta_or_template(tmp_path, monkeypatch):
+    write_gallery(tmp_path)
+    write_originals(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    originals = app.original_photos(tmp_path, (Path("."), tmp_path / "raw"))
+    image, points = app.show_photo("images/p0.jpg", tmp_path, originals)
+    assert image.shape == (250, 250, 3)
+    assert points.tolist() == [[10, 20], [30, 20], [20, 30], [12, 40], [28, 40]]
+    assert app.show_photo("images/p2.jpg", tmp_path, originals)[1] is None  # original without landmarks
+    image, points = app.show_photo("images/p3.jpg", tmp_path, originals)  # the crop: points of the template
+    assert image.shape == (112, 112, 3) and np.allclose(points, TEMPLATE_112)
+
+
+def test_match_draws_points_only_when_asked(tmp_path, fake_model, monkeypatch):
+    write_gallery(tmp_path)
+    monkeypatch.setattr(app, "aligned_face", lambda photo, device: np.zeros((112, 112, 3), dtype=np.uint8))
+    match = app.make_match(gallery_dir=tmp_path, aligned_dir=tmp_path)
+    plain, marked = match("photo.jpg"), match("photo.jpg", points=True)
+    assert [caption for _, caption in plain] == [caption for _, caption in marked]
+    assert all(not np.array_equal(p, m) for (p, _), (m, _) in zip(plain, marked))
+
+
+def test_your_photo_with_and_without_points(monkeypatch, lfw_people):
+    path = str(next(iter(lfw_people.values()))[0])
+    plain = load_image(path)
+    points = np.array([[90, 100], [150, 100], [120, 130], [95, 160], [145, 160]], dtype=float)
+    monkeypatch.setattr(app, "detected", lambda photo, device: (None, points))
+    assert np.array_equal(app.your_photo(path, False), plain)
+    assert not np.array_equal(app.your_photo(path, True), plain)
+    monkeypatch.setattr(app, "detected", lambda photo, device: None)  # no face: the photo without points
+    assert np.array_equal(app.your_photo(path, True), plain)
+    # a live camera frame comes as an array
+    monkeypatch.setattr(app, "detected", lambda photo, device: (None, points))
+    assert not np.array_equal(app.your_photo(plain, True), plain) and app.your_photo(plain, True).shape == plain.shape
+
+
+def test_looking_for_your_twin_instead_of_gradios_timer():
+    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    note = by_id(demo, "start-note")
+    assert '[data-testid="status-tracker"].hidden { display: none !important; }' in app.CSS  # no "0.0s"
+    for name, arg in (("take_photo", photo_uri()), ("uploaded", "photo.jpg")):
+        assert event_named(demo, name).show_progress == "hidden"
+        first, result = steps(demo, name, arg)
+        assert first == {note: '<p class="start-note looking" role="status">Looking for your twin …</p>'}
+        assert screen_of(demo, result) == "result" and result[note] == ""  # the note goes away with the result
+    assert steps(demo, "take_photo", "")[0][note].startswith('<p class="start-note" role="alert">The camera')
+    demo = no_face_demo()
+    note = by_id(demo, "start-note")
+    first, result = steps(demo, "uploaded", "photo.jpg")  # no face: the note replaces "Looking …"
+    assert "Looking for your twin" in first[note] and "No face found" in result[note]
+
+
+def test_well_known_does_not_break_at_the_hyphen():
+    assert ".nowrap { white-space: nowrap; color: inherit !important; font: inherit !important; }" in app.CSS
+    assert app.no_break("119 well-known <b>") == '119 <span class="nowrap">well-known</span> &lt;b&gt;'
+    assert app.start_html(119).count('class="nowrap"') == 1
+    assert '<span class="nowrap">well-known</span>' in app.heading("You look most like", "Ann-Marie A", "among 119 well-known celebrities")
+    assert "Ann-Marie A</h1>" in app.heading("x", "Ann-Marie A")  # the name itself is unchanged
+
+
+def test_start_screen_is_one_centered_column_that_fits_the_window():
+    css = app.CSS
+    start = re.search(r"\.start-screen \{([^}]*)\}", css).group(1)
+    assert "max-width: 1100px" in start and "text-align: center" in start
+    # the camera and the photo row are sized with the window height, so the page fits without scrolling
+    assert "--cam-h: clamp(200px, calc(73dvh - 235px), 620px)" in start and "--face: clamp(48px, 8.5dvh, 92px)" in start
+    assert re.search(r"\.start-label \{[^}]*letter-spacing: 3px; text-transform: uppercase;\s*color: #7a4a63", css)
+    assert re.search(r"\.start-actions \{ justify-content: center", css)
+    assert "#start-screen:has(.start-note) #faces-heading { display: none !important; }" in css
+    assert ".gradio-container { width: 100% !important; max-width: 1280px" in css
+    phone = css[css.index("@media (max-width: 760px)"):]
+    assert "grid-template-columns: repeat(4, var(--face))" in phone  # on a phone: two rows of 4
+
+
+def test_camera_preview_fills_a_rounded_box_with_a_face_guide():
+    css = app.CSS
+    camera = re.search(r"#camera \{([^}]*)\}", css).group(1)
+    assert "border: 3px solid #98a77a !important" in camera and "border-radius: 28px !important" in camera
+    assert "overflow: hidden !important" in camera and "aspect-ratio: 16 / 10" in camera
+    assert "width: min(100%, calc(var(--cam-h) * 16 / 10))" in camera
+    assert re.search(r"#camera video \{[^}]*object-fit: cover !important", css)  # no white bars
+    oval = re.search(r"#camera::before \{([^}]*)\}", css).group(1)
+    assert "border: 3px dashed rgba(255, 255, 255, 0.75)" in oval and "border-radius: 50%" in oval
+    assert "pointer-events: none" in oval
+    assert re.search(r'#camera::after \{ content: "Put your face here";', css)
+    assert "#camera .capture-button, #camera .button-wrap, #camera .top-panel { display: none !important; }" in css
+    assert ".countdown { position: absolute; inset: 0; z-index: 10;" in css  # above the oval (z-index 5)
+    assert "tile" not in (by_id(app.build_demo(fake_matchers(), you_photo=fake_you), "camera").elem_classes or [])
+
+
+def test_photo_row_has_8_different_random_people():
+    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    [load] = events_named(demo, "random_faces")
+    assert [tuple(t)[1] for t in load.targets] == ["load"]  # new people every time the page loads
+    assert load.outputs == [by_id(demo, "faces")] and load.show_progress == "hidden"
+    rows = [load.fn() for _ in range(20)]
+    people = [re.findall(r'<img alt="([^"]*)"', row) for row in rows]
+    for row, names in zip(rows, people):
+        assert len(names) == 8 and len(set(names)) == 8 and set(names) <= {f"Star {i}" for i in range(20)}
+        assert row.startswith('<ul class="faces-row" aria-label="Could you be one of them?">')
+        assert "<button" not in row and "data-name" not in row  # not clickable
+        assert row.count('src="data:image/jpeg;base64,') == 8
+    assert len({tuple(names) for names in people}) > 1  # random
+
+
+def test_photo_row_with_a_small_gallery_and_without_portraits():
+    class Few:
+        names = ["Ann A", "Bob B"]
+
+        @staticmethod
+        def portrait(name):
+            return np.zeros((8, 8, 3), np.uint8)
+
+    assert len(re.findall("<li>", app.faces_html(Few))) == 2  # all of them, not more
+    assert app.faces_html(object()) == ""
+    matchers = fake_matchers()
+    for rows in matchers.values():
+        for _, match in rows:
+            del match.names
+    ids = {getattr(b, "elem_id", None) for b in app.build_demo(matchers, you_photo=fake_you).blocks.values()}
+    assert not ids & {"faces", "faces-heading"}
+
+
+def test_portrait_is_the_most_typical_photo(tmp_path, fake_model, monkeypatch):
+    # Ann's photo p2 is far from her other photos (like a photo where the face points belong to someone else)
+    write_gallery(tmp_path, identities=("Ann_A", "Ann_A", "Ann_A", "Bob_B"))
+    gallery = dict(np.load(tmp_path / "pretrained.npz"))
+    near = np.eye(512)[0]
+    gallery["embeddings"] = np.stack([near, 0.9 * near + 0.1 * np.eye(512)[1], np.eye(512)[2], np.eye(512)[3]])
+    np.savez(tmp_path / "pretrained.npz", **gallery)
+    shown = []
+    monkeypatch.setattr(app, "show_photo", lambda path, aligned_dir, originals: (
+        shown.append(path) or np.zeros((300, 200, 3), np.uint8), None))
+    match = app.make_match(gallery_dir=tmp_path, aligned_dir=tmp_path)
+    assert match.names == ["Ann_A", "Bob_B"]
+    assert match.portrait("Ann_A").shape == (184, 184, 3) and shown == ["images/p0.jpg"]
+    match.portrait("Ann_A")
+    assert shown == ["images/p0.jpg"]  # made once per person
+
+
+def test_portrait_crop_is_square_around_the_face():
+    image = np.zeros((300, 400, 3), np.uint8)
+    image[80:120, 280:320] = 255  # the face
+    landmarks = np.array([[290.0, 95], [310, 95], [300, 105], [292, 112], [308, 112]])  # eye distance 20
+    crop = app.portrait_crop(image, landmarks, size=84)
+    assert crop.shape == (84, 84, 3)
+    assert crop[30:54, 30:54].mean() == 255 and crop[:8].mean() == 0  # the face in the middle, 84 px = 84 px
+    # near the edge the square moves into the photo; without face points the middle square
+    edge = np.array([[5.0, 5], [25, 5], [15, 15], [7, 22], [23, 22]])
+    assert app.portrait_crop(image, edge, size=50).shape == (50, 50, 3)
+    middle = np.zeros((100, 200, 3), np.uint8)
+    middle[:, 50:150] = 255
+    assert app.portrait_crop(middle, None, size=100).mean() == 255

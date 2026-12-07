@@ -480,7 +480,7 @@ Template:
   - A model with a clear license (for example trained on a dataset with consent): we found none that is as easy to use, and it would mean new work right before the KI-Con.
 - Risks:
   - The weights have no written license. If someone asks, we can only point to MIT for the code and to research use.
-  - VGGFace2 was withdrawn. If the KI-Con or the professor do not want withdrawn data, we switch the demo to our own model (`data/gallery/ours.npz`, one click in the app).
+  - VGGFace2 was withdrawn. If the KI-Con or the professor do not want withdrawn data, we switch the demo to our own model (`data/gallery/ours.npz`, one click in the app). Since #106 the demo shows both models side by side, so this now needs a small change in `app/app.py`.
   - No commercial use and no online service with this model.
 - Who: Melina
 
@@ -534,4 +534,29 @@ Template:
 - Risks:
   - The app must be started from the repo folder, otherwise it finds no originals and shows the crops.
   - The original photos follow the same license rules as before: only in the local demo, never on the poster or in the paper.
+- Who: Meriem
+
+## 2026-11-30: Show a look-alike scale instead of the raw score in the demo
+
+- Decision: The demo shows "<Name> · X % look-alike" instead of the raw cosine score. 0 % = median score of two strangers, 100 % = 90th percentile of two photos of the same person, clipped to 0–100. There is one scale per model, computed on the big gallery, and both rows use it. The matching does not change (#103).
+- Why: Visitors read 0.38 as "38 % similar", but for two strangers 0.38 is already very high. The two models also have different raw scales.
+- Numbers: Big gallery, ready-made model: strangers median 0.027, same person median 0.767, 90th percentile 0.881. Our model: 0.012, 0.373, 0.588. Table in results/tables/score_distribution.csv, picture in results/figures/score_distribution.png.
+- Alternatives: "More similar than X % of pairs of strangers" was right, but the best match was almost always 99.x %. With the same-person median as 100 %, our model showed 100 % for every top match. A scale per gallery gave the same photo different numbers in the two rows.
+- Risks: The numbers only compare within one model, and our model gives other numbers than the ready-made one for the same photo. The scale comes from pairs of gallery photos, not from visitor photos, so it is a guide, not an exact value.
+- Who: Meriem
+
+## 2026-12-05: Check the demo with celebrity photos that are not in the gallery
+- Decision: We check the demo with photos that are not in the gallery, in two ways: automatically with 5 unused photos per person from data/celeb_raw (python -m whoisit.celeb_check), and by hand with one new web photo for each of 10 celebrities. Results in results/tables/celeb_check.csv and results/celeb_check.md (#104).
+- Why: The test numbers use CelebA. We wanted to know if the demo also finds well-known people from new photos, like at the KI-Con.
+- Numbers: Automatic, 589 photos of 119 people (6 without a face). Celebrity gallery: Top 1 96.9 % (ready-made) vs 59.1 % (ours), Top 5 99.0 % vs 78.3 %. Big gallery: Top 1 94.2 % vs 41.9 %, Top 5 98.3 % vs 64.9 %. By hand, 10 web photos: Top 1 in 9/10 (ready-made) vs 5/10 (ours).
+- Alternatives: Only the check by hand. Too few photos to give a number. Only the automatic check. Its photos come from the same sources as the gallery, while web photos are closer to what visitors upload.
+- Risks: The automatic photos are often from the same photo series as the gallery, so Top 1 is probably a bit too high. Two ready-made matches are almost the same photo (cosine ≥ 0.95). One LFW label is probably wrong (Michael_Schumacher_0008). The 10 web photos were chosen by us.
+- Who: Meriem
+
+## 2026-12-06: New demo flow and look for the KI-Con
+- Decision: The demo is two screens: Start (webcam preview, "Take a photo" with a countdown 3 - 2 - 1, upload as second way) and Result (face-off with the % circle, the name, clickable "Also looks like", "Try again"). No live mode. Colors from palette E (mauve and sage) only as accents, texts in simple English, title "Who is it?". The twin and "Also looks like" both come from the 119 celebrities, so the twin always has the highest %. The ready-made model is the default; our model is one click away ("What does our own model say?"). While the photo is checked, the page shows "Looking for your twin …" instead of Gradio's timer (#120, #107).
+- Why: In the browser test visitors did not know what to do, big colored areas drew the eye to empty space, and a list from all 1,747 people could show a higher % than the twin. The live camera froze after the first face, even after three fixes; a photo is safer at the KI-Con on another laptop.
+- Numbers: 285 tests pass. Tested in Edge with a simulated camera and by hand with a real webcam. Firefox not tested yet.
+- Alternatives: Live mode (froze, removed; #118 closed). The twin as the highest % of all 1,747 people: mostly unknown LFW people, less fun. Both models side by side: too much for guests in a few seconds.
+- Risks: The look-alike scale still comes from the big gallery. Without --gallery-dir the page says "well-known celebrities" for LFW people, so at the KI-Con always start with data/gallery/celeb. The webcam and Firefox must be tested on the KI-Con laptop.
 - Who: Meriem
