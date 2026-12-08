@@ -568,3 +568,11 @@ Template:
 - Alternatives: Remove all flagged photos automatically: many were only hard photos of the right person (profile, make-up, age), and removing them would make the check too easy. Fix only Julianne Moore: the check found 8 more bad photos.
 - Risks: The 590 kept photos were aligned again on the CPU instead of in the container, so their crops differ slightly; part of the small gain comes from this rebuild, not only from the removed photos. Group D (16 hard photos) was not checked by hand.
 - Who: Meriem
+
+## 2026-12-08: Demo in German and English
+- Decision: The demo has a switch "DE | EN" in the header, German by default. All visible texts exist in both languages in one place in app.py. Switching keeps the result, the model and the face points and does not search again; "Try again" keeps the language (#128).
+- Why: The poster and the paper are in German, but KI-Con visitors speak German or English.
+- Numbers: 326 tests pass. Checked in Edge at 1366 x 768 and 1920 x 1080 in both languages.
+- Alternatives: Only English (harder for some German guests), only German (harder for international guests), following the browser language (visitors use our laptop, so the browser language says nothing about them).
+- Risks: Gradio's own small texts stay in English, because Gradio 6.30 has no clean way to switch them. The result screen scrolls at 1366 x 768 (not caused by this change).
+- Who: Meriem
