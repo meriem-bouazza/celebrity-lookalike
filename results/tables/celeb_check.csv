@@ -1,5 +1,5 @@
 gallery,model,people,photos,top1,top5,mrr,gallery_people,no_face
-celeb,pretrained,119,589,96.94,98.98,0.980,119,6
-big,pretrained,119,589,94.23,98.30,0.959,1747,6
-celeb,ours,119,589,59.08,78.27,0.681,119,6
-big,ours,119,589,41.94,64.86,0.526,1747,6
+celeb,pretrained,119,589,97.11,99.32,0.982,119,6
+big,pretrained,119,589,94.91,98.81,0.965,1747,6
+celeb,ours,119,589,59.76,79.12,0.687,119,6
+big,ours,119,589,42.28,66.38,0.531,1747,6

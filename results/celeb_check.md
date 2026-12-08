@@ -55,29 +55,60 @@ Twin: "right", or the person the demo showed instead.
 ## Automatic check
 
 `python -m whoisit.celeb_check`, table in `results/tables/celeb_check.csv`.
-For each of the 119 people in the celebrity gallery we took the 5 photos in `data/celeb_raw/`
+Run again on 2026-12-08 after the gallery fix (#123, see below); the numbers before the fix are in the
+last section. For each of the 119 people in the celebrity gallery we took the 5 photos in `data/celeb_raw/`
 that are in no gallery: 595 photos, no face found in 6, so 589 photos were checked. They go
 through the same steps as in the demo (alignment, embedding, each gallery person scored by
 their best photo). Our model is the one in the demo (ArcFace, N = 20, seed 42).
 
 | Gallery | Model | Top 1 | Top 5 | MRR |
 |---|---|---|---|---|
-| Celebrity (119 people) | Ready-made | 96.9 % | 99.0 % | 0.980 |
-| Celebrity (119 people) | Ours | 59.1 % | 78.3 % | 0.681 |
-| Big (1,747 people) | Ready-made | 94.2 % | 98.3 % | 0.959 |
-| Big (1,747 people) | Ours | 41.9 % | 64.9 % | 0.526 |
+| Celebrity (119 people) | Ready-made | 97.1 % | 99.3 % | 0.982 |
+| Celebrity (119 people) | Ours | 59.8 % | 79.1 % | 0.687 |
+| Big (1,747 people) | Ready-made | 94.9 % | 98.8 % | 0.965 |
+| Big (1,747 people) | Ours | 42.3 % | 66.4 % | 0.531 |
 
 MRR: mean of 1 / place of the right person. All numbers are means over the photos.
 
 - The ready-made model finds the right person first for about 95 % of the photos, also among
-  1,747 people. Our model does so for 59 % in the celebrity gallery and 42 % in the big gallery.
+  1,747 people. Our model does so for 60 % in the celebrity gallery and 42 % in the big gallery.
 - This fits the check by hand above (9/10 and 5/10) and the Top 1 inside the celebrity gallery
-  from 2026-11-17 (94.8 % and 57.0 %).
+  (each photo against the rest of the gallery): 95.6 % and 57.1 % after the fix (94.8 % and 57.0 %
+  on 2026-11-17).
 - With the ready-made model, 2 of the 589 photos have a cosine of 0.95 or more to a gallery
   photo of the same person (Jimmy Fallon, Maisie Williams), so they may be the same photo in
   another size. This changes Top 1 by at most 0.34 points.
 - The photos come from the same sources as the gallery (Pins and LFW), not from visitors. Some
   may come from the same photo shoot as a gallery photo (Pins numbers them close together), so
   Top 1 may be a bit higher than it would be for visitor photos.
-- Michael_Schumacher_0008.jpg in LFW probably shows Rubens Barrichello, so one miss of the
-  ready-made model may be a wrong label.
+- Michael_Schumacher_0008.jpg in LFW probably shows Rubens Barrichello (wrong label). Since the
+  gallery fix it is no longer used (#123).
+
+## Gallery fix (#123), 2026-12-08
+
+`python -m whoisit.data.check_gallery` (table in `results/tables/gallery_check.csv`) compares every
+aligned photo of the 119 people with the mean of the person's other photos (ready-made model) and counts
+the faces in the original photo. We looked at the flagged photos by hand and put 9 into
+`configs/celeb_gallery_bad_photos.txt`, which `celeb_meta` skips, so the next photo of the person
+is taken: Julianne_Moore_0001 and Winona_Ryder_0007 (group photos, the man was cropped),
+Michael_Schumacher_0008 (wrong LFW label), and 6 Pins photos where the face is hard to see
+(Rami_Malek103_3725, Nicole_Kidman_0006, Brie_Larson102_942, Emma_Watson107_1849,
+scarlett_johansson101_3884, Selena_Gomez0_4317).
+
+5 of them were gallery photos (Julianne Moore, Rami Malek, Brie Larson, Scarlett Johansson, Selena
+Gomez); in both galleries the next photo of the person took their place. The other 4 were check photos
+above and were replaced by the next photo too, so there are still 589 check photos. Both galleries still
+have 119 and 1,747 people with 595 and 5,643 photos. Everything was built again on a laptop (CPU), the
+first version in the container (GPU). So the crops of the other 590 celebrity photos differ a little
+(cosine of the old and new embedding: median 0.9997 ready-made, 0.998 ours; lowest 0.958 and 0.835),
+and the numbers change a little also for photos that were not replaced. The LFW part of the big gallery
+is the same.
+
+| Gallery | Model | Top 1 before | Top 1 after | Top 5 before | Top 5 after | MRR before | MRR after |
+|---|---|---|---|---|---|---|---|
+| Celebrity | Ready-made | 96.9 % | 97.1 % | 99.0 % | 99.3 % | 0.980 | 0.982 |
+| Celebrity | Ours | 59.1 % | 59.8 % | 78.3 % | 79.1 % | 0.681 | 0.687 |
+| Big | Ready-made | 94.2 % | 94.9 % | 98.3 % | 98.8 % | 0.959 | 0.965 |
+| Big | Ours | 41.9 % | 42.3 % | 64.9 % | 66.4 % | 0.526 | 0.531 |
+
+All changes are below one point for Top 1 (589 photos, so one photo is 0.17 points).
