@@ -40,7 +40,7 @@ Top 1 on the test people (1000 people, 9964 photos, mean of 3 seeds):
 
 The ImageNet network without training on faces has 12.2 %. All numbers with Top 5 and the spread over the seeds are in `results/tables/summary.csv` and `results/tables/summary_arcface_own.csv` (rows "test"), the plots in `results/figures/results_test.png` and `results/figures/results_test_tuned.png`.
 
-Demo: on 589 photos that are in no gallery, of the 119 people in the celebrity gallery, the ready-made face model finds the right person first in the celebrity gallery for 96.9 % of the photos, our model for 59.1 % (`results/celeb_check.md`, #104). The demo shows a look-alike scale (0 % = like two strangers, 100 % = like two very similar photos of the same person) instead of the raw cosine score (#103).
+Demo: on 589 photos that are in no gallery, of the 119 people in the celebrity gallery, the ready-made face model finds the right person first in the celebrity gallery for 97.1 % of the photos, our model for 59.8 % (`results/celeb_check.md`, #104; after the gallery fix #123). The demo shows a look-alike scale (0 % = like two strangers, 100 % = like two very similar photos of the same person) instead of the raw cosine score (#103).
 
 ## Data
 
@@ -215,13 +215,13 @@ python scripts/overlap.py --device cuda
 ```
 
 1. Download the Pins dataset from https://www.kaggle.com/datasets/hereisburak/pins-face-recognition and unzip it to `data/pins/` (the photos are then in `data/pins/105_classes_pins_dataset/`). LFW must be in `data/sklearn/lfw_home/lfw_funneled/` (`python scripts/download_lfw.py`).
-2. Pick the photos. This copies 10 photos per person to `data/celeb_raw/` and writes `data/celeb_raw/meta.csv`:
+2. Pick the photos. This copies 10 photos per person to `data/celeb_raw/` and writes `data/celeb_raw/meta.csv`. It skips the photos in `configs/celeb_gallery_bad_photos.txt` (wrong face of a group photo, wrong label, face hard to see; found with step 7 and checked by hand, #123), so the next photo of that person is taken. A line in that list is `<name>/<file>.jpg` as in `data/celeb_raw/`, with a `#` comment for the reason; a photo that does not exist is an error:
 
 ```
 python -m whoisit.data.celeb_meta
 ```
 
-3. Align the photos and build the galleries for both models (we did this in the container, after uploading `data/celeb_raw`):
+3. Align the photos and build the galleries for both models. We first did this in the container (after uploading `data/celeb_raw`); after the gallery fix (#123) we built everything again on a laptop, with the same commands without `--device cuda`:
 
 ```
 python -m whoisit.data.preprocess --metadata data/celeb_raw/meta.csv --image-root data/celeb_raw --out-dir data/aligned/celeb --device cuda
@@ -229,7 +229,7 @@ python -m whoisit.gallery --aligned-dir data/aligned/celeb --out data/gallery/ce
 python -m whoisit.gallery --model ours --aligned-dir data/aligned/celeb --out data/gallery/celeb/ours.npz --device cuda
 ```
 
-4. Big gallery (#83): all LFW people with at least 2 photos plus the 119 people of the celebrity gallery, up to 5 photos each. We built it in the container. It needs `data/aligned/lfw` and `data/aligned/celeb`:
+4. Big gallery (#83): all LFW people with at least 2 photos plus the 119 people of the celebrity gallery, up to 5 photos each. We first built it in the container, after the gallery fix (#123) on a laptop. It needs `data/aligned/lfw` and `data/aligned/celeb`:
 
 ```
 python -m whoisit.data.big_gallery
@@ -247,6 +247,12 @@ python -m whoisit.score_distribution
 
 ```
 python -m whoisit.celeb_check
+```
+
+7. Check the gallery for wrong faces (#123): for every aligned photo of the 119 people (up to 10 each, so also the photos that come in when one is left out), MTCNN counts the faces in the original photo (probability at least 0.9), and the ready-made model compares the crop with the mean of the person's other photos. A photo whose cosine is at least 0.25 below the person's usual value is flagged (`wrong_face` with 2 or more faces, `other_person` with one face); `several_faces` is only a note. The table `results/tables/gallery_check.csv` also has the closest other gallery person. It runs on a laptop (about 12 minutes, mostly MTCNN). Flagged photos are checked by hand; the bad ones go into `configs/celeb_gallery_bad_photos.txt`, then steps 2 to 6 run again:
+
+```
+python -m whoisit.data.check_gallery
 ```
 
 ### 8. Demo (laptop)

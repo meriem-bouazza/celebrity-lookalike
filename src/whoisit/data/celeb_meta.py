@@ -7,6 +7,8 @@ preprocess.py. Then only this folder has to be packed and uploaded.
 The names come from configs/celeb_gallery_pins.csv (Pins folder -> name) and
 configs/celeb_gallery_lfw.txt (one LFW folder name per line). The people in
 configs/celeb_gallery_exclude.txt are left out, because they were probably CelebA training people.
+The photos in configs/celeb_gallery_bad_photos.txt (wrong face, wrong label, face hard to see; found with
+whoisit.data.check_gallery, #123) are skipped, so the next photo of that person is taken.
 
 Example: python -m whoisit.data.celeb_meta
 """
@@ -20,6 +22,7 @@ LFW_DIR = Path("data/sklearn/lfw_home/lfw_funneled")
 PINS_NAMES = Path("configs/celeb_gallery_pins.csv")
 LFW_NAMES = Path("configs/celeb_gallery_lfw.txt")
 EXCLUDE = Path("configs/celeb_gallery_exclude.txt")
+BAD_PHOTOS = Path("configs/celeb_gallery_bad_photos.txt")
 OUT_DIR = Path("data/celeb_raw")
 # the gallery keeps 5 photos per person; 10 leave room for photos where no face is found
 MAX_PHOTOS = 10
@@ -32,6 +35,8 @@ def parse_args(argv=None):
     parser.add_argument("--pins-names", type=Path, default=PINS_NAMES)
     parser.add_argument("--lfw-names", type=Path, default=LFW_NAMES)
     parser.add_argument("--exclude", type=Path, default=EXCLUDE, help="names to leave out, one per line")
+    parser.add_argument("--bad-photos", type=Path, default=BAD_PHOTOS,
+                        help="photos to skip, one per line as <name>/<file> in --out-dir")
     parser.add_argument("--out-dir", type=Path, default=OUT_DIR)
     parser.add_argument("--max-photos", type=int, default=MAX_PHOTOS, help="per person")
     return parser.parse_args(argv)
@@ -76,6 +81,28 @@ def load_exclude(path, names):
     return set(exclude)
 
 
+def target_name(photo):
+    # Pins file names have spaces, for example "Adriana Lima0_0.jpg"; in --out-dir they have "_"
+    return photo.name.replace(" ", "_")
+
+
+def load_bad_photos(path, people):
+    """The photos to skip, as "<name>/<file>" like in --out-dir. people: (source folder, name) of every person
+    in the gallery lists. A line can end with a # comment. A photo that does not exist is an error."""
+    if not path.exists():
+        raise ValueError(f"{path} not found")
+    bad = [line.split("#", 1)[0].strip() for line in path.read_text(encoding="utf-8").splitlines()]
+    bad = [entry for entry in bad if entry]
+    check_unique(bad)
+    existing = {f"{name}/{target_name(photo)}" for folder, name in people for photo in folder.iterdir()
+                if photo.suffix.lower() == ".jpg"}
+    # a typo would leave the bad photo in the gallery without anyone noticing
+    unknown = [entry for entry in bad if entry not in existing]
+    if unknown:
+        raise ValueError(f"photos in {path} that do not exist: {', '.join(unknown)}")
+    return set(bad)
+
+
 def check_unique(names):
     seen, twice = set(), set()
     for name in names:
@@ -84,22 +111,23 @@ def check_unique(names):
         raise ValueError(f"names that appear twice: {', '.join(sorted(twice))}")
 
 
-def first_photos(folder, max_photos):
-    return sorted((path for path in folder.iterdir() if path.suffix.lower() == ".jpg"),
-                  key=lambda path: path.name)[:max_photos]
+def first_photos(folder, max_photos, skip=()):
+    # skip: file names (with "_" for spaces) to leave out, so the next photo is taken
+    photos = [path for path in folder.iterdir() if path.suffix.lower() == ".jpg" and target_name(path) not in skip]
+    return sorted(photos, key=lambda path: path.name)[:max_photos]
 
 
-def collect(people, out_dir, max_photos):
-    # people: list of (source folder, name); returns the rows for meta.csv
+def collect(people, out_dir, max_photos, bad_photos=frozenset()):
+    # people: list of (source folder, name); bad_photos: "<name>/<file>" to skip; returns the rows for meta.csv
     rows = []
     for folder, name in people:
-        photos = first_photos(folder, max_photos)
+        skip = {entry.split("/", 1)[1] for entry in bad_photos if entry.split("/", 1)[0] == name}
+        photos = first_photos(folder, max_photos, skip)
         if not photos:
             raise ValueError(f"no .jpg photos in {folder}")
         (out_dir / name).mkdir(parents=True)
         for photo in photos:
-            # Pins file names have spaces, for example "Adriana Lima0_0.jpg"
-            target = out_dir / name / photo.name.replace(" ", "_")
+            target = out_dir / name / target_name(photo)
             if target.exists():
                 raise ValueError(f"two photos of {name} get the same name {target.name}")
             shutil.copyfile(photo, target)
@@ -120,9 +148,12 @@ def main(argv=None):
         pins_people = [(args.pins_dir / folder, name) for folder, name in sorted(pins.items(), key=lambda x: x[1])
                        if name not in exclude]
         lfw_people = [(args.lfw_dir / name, name) for name in sorted(lfw) if name not in exclude]
+        everyone = [(args.pins_dir / folder, name) for folder, name in pins.items()]
+        everyone += [(args.lfw_dir / name, name) for name in lfw]
+        bad_photos = load_bad_photos(args.bad_photos, everyone)
         args.out_dir.mkdir(parents=True, exist_ok=True)
-        pins_rows = collect(pins_people, args.out_dir, args.max_photos)
-        lfw_rows = collect(lfw_people, args.out_dir, args.max_photos)
+        pins_rows = collect(pins_people, args.out_dir, args.max_photos, bad_photos)
+        lfw_rows = collect(lfw_people, args.out_dir, args.max_photos, bad_photos)
     except ValueError as error:
         raise SystemExit(f"error: {error}")
 
@@ -132,6 +163,7 @@ def main(argv=None):
         writer.writerows(sorted(pins_rows + lfw_rows))
 
     print(f"excluded: {len(exclude)} people (from {args.exclude})")
+    print(f"skipped: {len(bad_photos)} bad photos (from {args.bad_photos})")
     for source, people, rows in [("pins", pins_people, pins_rows), ("lfw", lfw_people, lfw_rows)]:
         print(f"{source}: {len(people)} people, {len(rows)} photos")
     print(f"total: {len(pins_people) + len(lfw_people)} people, {len(pins_rows) + len(lfw_rows)} photos")

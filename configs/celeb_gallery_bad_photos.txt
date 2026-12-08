@@ -1,0 +1,11 @@
+# Photos that celeb_meta.py leaves out, so the next photo of the person is taken (#123).
+# Found with python -m whoisit.data.check_gallery and checked by hand. One photo per line, as in data/celeb_raw.
+Julianne_Moore/Julianne_Moore_0001.jpg             # two faces, the man was cropped
+Michael_Schumacher/Michael_Schumacher_0008.jpg     # wrong LFW label, not the same person
+Rami_Malek/Rami_Malek103_3725.jpg                  # costume and tinted sunglasses, eyes not visible
+Nicole_Kidman/Nicole_Kidman_0006.jpg               # does not look like her other photos (cosine 0.27)
+Brie_Larson/Brie_Larson102_942.jpg                 # face covered in color paint, hard to see
+Emma_Watson/Emma_Watson107_1849.jpg                # childhood photo, very blurry
+Scarlett_Johansson/scarlett_johansson101_3884.jpg  # extreme grimace, eyes closed
+Winona_Ryder/Winona_Ryder_0007.jpg                 # two faces, the man behind her was cropped
+Selena_Gomez/Selena_Gomez0_4317.jpg                # eyes almost closed and covered by hair, blurry

@@ -1,5 +1,6 @@
 """Tests for collecting the raw photos of the celebrity gallery, with small fake folders."""
 import csv
+import re
 from pathlib import Path
 
 import pytest
@@ -29,13 +30,15 @@ def setup(tmp_path):
     (tmp_path / "lfw.txt").write_text("Tom_Hanks\n\nHalle_Berry\n", encoding="utf-8")
     # no one excluded, only the comment line
     (tmp_path / "exclude.txt").write_text("# CelebA training people\n", encoding="utf-8")
+    (tmp_path / "bad.txt").write_text("# bad photos\n", encoding="utf-8")  # no bad photo
     return tmp_path
 
 
 def run_main(tmp_path):
     celeb_meta.main(["--pins-dir", str(tmp_path / "pins"), "--lfw-dir", str(tmp_path / "lfw"),
                      "--pins-names", str(tmp_path / "pins.csv"), "--lfw-names", str(tmp_path / "lfw.txt"),
-                     "--exclude", str(tmp_path / "exclude.txt"), "--out-dir", str(tmp_path / "raw")])
+                     "--exclude", str(tmp_path / "exclude.txt"), "--bad-photos", str(tmp_path / "bad.txt"),
+                     "--out-dir", str(tmp_path / "raw")])
     with open(tmp_path / "raw" / "meta.csv", newline="", encoding="utf-8") as file:
         return list(csv.DictReader(file))
 
@@ -169,3 +172,60 @@ def test_real_config_files_have_no_double_names():
     exclude = celeb_meta.load_exclude(repo / celeb_meta.EXCLUDE, set(pins + lfw))
     assert len(exclude) == 20
     assert len(set(pins + lfw) - exclude) == 119
+
+
+def test_bad_photos_are_skipped_and_the_next_photo_is_taken(setup, capsys):
+    # a Pins photo (with "_" for the space, as in the raw folder), an LFW photo, comments after the names
+    (setup / "bad.txt").write_text("# wrong faces\nHenry_Cavill/Henry_Cavil03_0.jpg   # two faces\n\n"
+                                   "Tom_Hanks/Tom_Hanks_0001.jpg # wrong label\n", encoding="utf-8")
+    rows = run_main(setup)
+    by_person = {}
+    for row in rows:
+        by_person.setdefault(row["identity"], []).append(row["image_path"])
+    # still 10 photos each: photo 11 comes in
+    assert by_person["Henry_Cavill"] == [f"Henry_Cavill/Henry_Cavil{i:02d}_0.jpg" for i in range(11) if i != 3]
+    assert by_person["Tom_Hanks"] == [f"Tom_Hanks/Tom_Hanks_{i:04d}.jpg" for i in range(2, 12)]
+    assert not (setup / "raw" / "Tom_Hanks" / "Tom_Hanks_0001.jpg").exists()
+    assert "skipped: 2 bad photos" in capsys.readouterr().out
+
+
+def test_no_bad_photos(setup, capsys):
+    run_main(setup)
+    assert "skipped: 0 bad photos" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("entry", ["Tom_Hanks/Tom_Hanks_0099.jpg",  # no such photo
+                                   "Henry_Cavill/Henry Cavil03_0.jpg",  # with the space, not as in the raw folder
+                                   "Henry_Cavil/Henry_Cavil03_0.jpg",  # the Pins folder name
+                                   "George_W_Bush/George_W_Bush_0001.jpg"])  # not in the gallery lists
+def test_bad_photo_that_does_not_exist_gives_an_error(setup, entry):
+    (setup / "bad.txt").write_text(f"Zendaya/Zendaya0.jpg\n{entry}  # typo\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match=f"do not exist: {re.escape(entry)}$"):
+        run_main(setup)
+    assert not (setup / "raw").exists()
+
+
+def test_bad_photo_twice_gives_an_error(setup):
+    (setup / "bad.txt").write_text("Zendaya/Zendaya0.jpg\nZendaya/Zendaya0.jpg # again\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="appear twice: Zendaya/Zendaya0.jpg"):
+        run_main(setup)
+
+
+def test_missing_bad_photos_file_gives_an_error(setup):
+    (setup / "bad.txt").unlink()
+    with pytest.raises(SystemExit, match="bad.txt not found"):
+        run_main(setup)
+
+
+def test_real_bad_photos_list():
+    # the 9 photos checked by hand (#123); every line is "<name>/<file>.jpg" of a gallery person
+    repo = Path(__file__).resolve().parents[1]
+    lines = [line.split("#", 1)[0].strip() for line in
+             (repo / celeb_meta.BAD_PHOTOS).read_text(encoding="utf-8").splitlines()]
+    bad = [line for line in lines if line]
+    assert len(bad) == len(set(bad)) == 9
+    assert "Julianne_Moore/Julianne_Moore_0001.jpg" in bad and "Michael_Schumacher/Michael_Schumacher_0008.jpg" in bad
+    with open(repo / celeb_meta.PINS_NAMES, newline="", encoding="utf-8") as file:
+        names = {row["name"] for row in csv.DictReader(file)}
+    names |= set((repo / celeb_meta.LFW_NAMES).read_text(encoding="utf-8").split())
+    assert all(re.fullmatch(r"[^/ ]+/[^/ ]+\.jpg", line) and line.split("/")[0] in names for line in bad)
