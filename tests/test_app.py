@@ -303,6 +303,12 @@ def fake_matchers(models=("pretrained", "ours"), rows=("Your Top 4 Look-Alikes",
     return matchers
 
 
+def build(*args, **kwargs):
+    """The demo in English: most tests check the English texts (German is the page's default, see the tests
+    of the language switch)."""
+    return app.build_demo(*args, **{"lang": "en", **kwargs})
+
+
 def fake_you(photo, points):
     return np.full((8, 8, 3), 255 if points else 0, np.uint8)
 
@@ -328,8 +334,8 @@ def by_id(demo, elem_id):
 
 
 def inputs_of_show(demo):
-    """state, model, you, pick: the inputs of show()"""
-    return event_named(demo, "show").inputs
+    """state, model, you, pick: the inputs of show() (its last input is the language)"""
+    return event_named(demo, "show").inputs[:4]
 
 
 def screen_of(demo, out):
@@ -348,12 +354,12 @@ def found_for(demo, photo="photo.jpg"):
 
 def show(demo, found, model="pretrained", you="photo.jpg", picked=None):
     """What show() draws; by default for an uploaded photo."""
-    return event_named(demo, "show").fn(found, model, you, picked)
+    return event_named(demo, "show").fn(found, model, you, picked, "en")
 
 
 def steps(demo, name, *args):
     """All outputs of a photo event: first "Looking for your twin …", then the result."""
-    return list(event_named(demo, name).fn(*args))
+    return list(event_named(demo, name).fn(*args, "en"))
 
 
 def run(demo, name, *args):
@@ -370,11 +376,11 @@ def photo_uri(image=None):
 def no_face_demo():
     def no_face(photo, points=False):
         raise gr.Error("No face found.")
-    return app.build_demo({"pretrained": [("Your Top 4 Look-Alikes", no_face)]}, you_photo=fake_you)
+    return build({"pretrained": [("Your Top 4 Look-Alikes", no_face)]}, you_photo=fake_you)
 
 
 def test_header_and_start_screen():
-    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    demo = build(fake_matchers(), you_photo=fake_you)
     html_values = [str(b.value) for b in demo.blocks.values() if isinstance(b, gr.HTML)]
     assert demo.title == "Who is it?" and any('class="brand">Who is it?' in v for v in html_values)
     assert any("Your photo is not saved" in v for v in html_values)
@@ -395,7 +401,7 @@ def test_header_and_start_screen():
     assert [o for o in order if o in ("start-text", "camera", ["start-actions"], "start-note", "faces-heading",
                                       "faces")] == ["start-text", "camera", ["start-actions"], "start-note",
                                                     "faces-heading", "faces"]
-    assert by_id(demo, "faces-heading").value == '<h2 class="faces-heading">Could you be one of them?</h2>'
+    assert by_id(demo, "faces-heading").value == '<h2 class="faces-heading" id="faces-title">Could you be one of them?</h2>'
     assert by_id(demo, "take-photo").parent is by_id(demo, "upload").parent  # side by side
     assert "(" + app.OPEN_CAMERA + ")()" in app.ON_LOAD  # it opens when the page opens
     assert by_id(demo, "start-screen").visible is True
@@ -405,7 +411,7 @@ def test_header_and_start_screen():
 
 
 def test_no_live_mode():
-    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    demo = build(fake_matchers(), you_photo=fake_you)
     ids = {getattr(b, "elem_id", None) for b in demo.blocks.values()}
     assert not ids & {"start-camera", "live", "live-view", "live-bar", "keep", "stop"}
     assert not any(getattr(b, "streaming", False) for b in demo.blocks.values())
@@ -414,7 +420,7 @@ def test_no_live_mode():
 
 
 def test_result_screen_texts():
-    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    demo = build(fake_matchers(), you_photo=fake_you)
     assert by_id(demo, "try-again").value == "Try again"
     assert by_id(demo, "model").value == "What does our own model say?" and by_id(demo, "model").visible is True
     points = by_id(demo, "points")
@@ -432,18 +438,19 @@ def test_no_examples():
 
 
 def test_all_visible_texts_are_in_one_english_dict():
+    english = app.TEXT["en"]
     for key, text in {"take_photo": "Take a photo", "upload": "or upload a photo", "try_again": "Try again",
                       "to_ours": "What does our own model say?", "to_pretrained": "Show the ready-made model",
                       "no_face": "No face found. Try again with your face in the middle.", "kicker": "Similar",
                       "also": "Also looks like · tap to swap", "result_lead": "You look most like",
                       "twin_source": "among {n} well-known celebrities"}.items():
-        assert app.TEXT[key] == text
+        assert english[key] == text
     german = re.compile(r"[äöüß]|\b(Foto|Kamera|Zwilling|Gesicht|unter|Neu|Modell)\b")
-    assert not [text for text in app.TEXT.values() if isinstance(text, str) and german.search(text)]
+    assert not [text for text in english.values() if isinstance(text, str) and german.search(text)]
 
 
-def test_page_and_gradio_texts_are_english():
-    assert "document.documentElement.lang = 'en'" in app.ON_LOAD
+def test_gradio_texts_are_english():
+    assert "document.documentElement.lang = 'de'" in app.ON_LOAD  # the page starts in German (#128)
     # Gradio's own texts follow the browser's language; i18n gives them English texts in every language
     translations = app.ENGLISH.translations_dict
     assert set(translations) == set(app.GRADIO_LANGUAGES) and "de" in translations and "en" not in translations
@@ -493,7 +500,7 @@ def test_text_contrast_is_at_least_4_5():
 
 
 def test_faceoff_photos_are_side_by_side_with_the_circle_in_its_own_column():
-    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    demo = build(fake_matchers(), you_photo=fake_you)
     left, middle, right = by_id(demo, "faceoff").children
     assert isinstance(left, gr.Column) and isinstance(right, gr.Column) and middle is by_id(demo, "badge")
     assert by_id(demo, "you") in left.children
@@ -508,19 +515,20 @@ def test_faceoff_photos_are_side_by_side_with_the_circle_in_its_own_column():
 
 
 def test_one_model_needs_no_model_button():
-    demo = app.build_demo(fake_matchers(models=("pretrained",)), you_photo=fake_you)
+    demo = build(fake_matchers(models=("pretrained",)), you_photo=fake_you)
     assert by_id(demo, "model").visible is False
 
 
 def test_take_a_photo_goes_to_the_result():
-    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    demo = build(fake_matchers(), you_photo=fake_you)
     state, model, you, pick = inputs_of_show(demo)
     take = event_named(demo, "take_photo")
     assert (by_id(demo, "take-photo")._id, "click") in [tuple(t) for t in take.targets]
     # the countdown and the photo happen in the browser; the photo comes as a data: URI in a hidden textbox
     assert take.js == app.TAKE_PHOTO and "[3, 2, 1]" in app.TAKE_PHOTO and "toDataURL('image/jpeg'" in app.TAKE_PHOTO
-    [hidden] = take.inputs
-    assert isinstance(hidden, gr.Textbox) and hidden.visible is False
+    hidden, language = take.inputs
+    assert isinstance(hidden, gr.Textbox) and hidden.visible is False and isinstance(language, gr.State)
+    assert "return [canvas.toDataURL('image/jpeg', 0.92), lang];" in app.TAKE_PHOTO  # the language goes along
     out = run(demo, "take_photo", photo_uri())
     assert screen_of(demo, out) == "result" and out[pick] is None and by_id(demo, "start-note") in out
     assert out[by_id(demo, "start-note")] == ""
@@ -545,19 +553,20 @@ def test_no_face_stays_on_the_start_screen_with_a_note():
     demo = no_face_demo()
     note = by_id(demo, "start-note")
     for out in (run(demo, "take_photo", photo_uri()), run(demo, "uploaded", "photo.jpg")):
-        assert list(out) == [note]  # no screen change
+        assert len(out) == 2 and note in out and "no_face" in out.values()  # the note and its key, no screen change
         assert out[note] == ('<p class="start-note" role="alert">'
                              'No face found. Try again with your face in the middle.</p>')
 
 
 def test_camera_not_ready():
-    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    demo = build(fake_matchers(), you_photo=fake_you)
     out = run(demo, "take_photo", "")  # TAKE_PHOTO sends "" without a running camera
-    assert list(out) == [by_id(demo, "start-note")] and "The camera is not ready" in out[by_id(demo, "start-note")]
+    assert by_id(demo, "start-note") in out and "The camera is not ready" in out[by_id(demo, "start-note")]
+    assert len(out) == 2 and "no_camera" in out.values()  # the note and its key
 
 
 def test_upload_goes_to_the_result():
-    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    demo = build(fake_matchers(), you_photo=fake_you)
     state, model, you, pick = inputs_of_show(demo)
     uploaded = event_named(demo, "uploaded")
     assert (by_id(demo, "upload")._id, "upload") in [tuple(t) for t in uploaded.targets]
@@ -568,11 +577,11 @@ def test_upload_goes_to_the_result():
 
 
 def test_try_again_goes_back_to_the_start_with_the_camera_ready():
-    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    demo = build(fake_matchers(), you_photo=fake_you)
     state, model, you, pick = inputs_of_show(demo)
     [again] = events_named(demo, "start_over")
     assert (by_id(demo, "try-again")._id, "click") in [tuple(t) for t in again.targets]
-    out = again.fn()
+    out = again.fn("en")
     assert screen_of(demo, out) == "start"
     assert (out[state], out[pick], out[you], out[model]) == (None, None, None, "pretrained")
     assert out[by_id(demo, "points")] is False and out[by_id(demo, "start-note")] == ""
@@ -582,13 +591,13 @@ def test_try_again_goes_back_to_the_start_with_the_camera_ready():
     assert show_after
     assert any(f.js == app.OPEN_CAMERA and f.trigger_after == index_of(demo, show_after[0]) for f in demo.fns.values())
     out = show(demo, None, you=None)
-    assert out[by_id(demo, "twin")] is None and out[by_id(demo, "badge")] == "" and out[by_id(demo, "also")] == ""
+    assert out[by_id(demo, "twin")]["value"] is None and out[by_id(demo, "badge")] == "" and out[by_id(demo, "also")] == ""
 
 
 def test_only_show_draws_the_result():
     # the model button and the caption always show the same model: only show() (also when a live frame calls it)
     # writes the result and the caption, and it runs after every event that changes the stored results
-    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    demo = build(fake_matchers(), you_photo=fake_you)
     result = {by_id(demo, i) for i in ("twin", "badge", "title", "also", "twin-caption")}
     state, model = inputs_of_show(demo)[:2]
     shows = events_named(demo, "show")
@@ -599,19 +608,19 @@ def test_only_show_draws_the_result():
         if state in event.outputs or model in event.outputs:
             assert any(s.trigger_after == index for s in shows), event.fn.__name__
     found = found_for(demo)
-    for name, label in app.MODEL_LABELS.items():
+    for name, label in app.TEXT["en"]["models"].items():
         out = show(demo, found, name)
         assert label in out[by_id(demo, "twin-caption")] and f"{name}/" in out[by_id(demo, "title")]
         assert f"{name}/" in out[by_id(demo, "also")]
 
 
 def test_model_button_switches_and_back():
-    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    demo = build(fake_matchers(), you_photo=fake_you)
     switch = event_named(demo, "switch_model")
     model = inputs_of_show(demo)[1]
-    out = switch.fn("pretrained")
+    out = switch.fn("pretrained", "en")
     assert out[model] == "ours" and out[by_id(demo, "model")] == "Show the ready-made model"
-    out = switch.fn("ours")
+    out = switch.fn("ours", "en")
     assert out[model] == "pretrained" and out[by_id(demo, "model")] == "What does our own model say?"
     found = found_for(demo)
     assert "Our model" in show(demo, found, "ours")[by_id(demo, "twin-caption")]
@@ -619,11 +628,11 @@ def test_model_button_switches_and_back():
 
 
 def test_empty_input_always_clears_the_result():
-    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    demo = build(fake_matchers(), you_photo=fake_you)
     found = found_for(demo)
     assert "50&nbsp;%" in show(demo, found)[by_id(demo, "badge")]
     out = show(demo, found, you=None)  # a result is stored, but the photo is gone
-    assert out[by_id(demo, "twin")] is None and out[by_id(demo, "badge")] == "" and out[by_id(demo, "title")] == ""
+    assert out[by_id(demo, "twin")]["value"] is None and out[by_id(demo, "badge")] == "" and out[by_id(demo, "title")] == ""
 
 
 def test_twin_and_look_alikes_come_from_the_same_celebrities():
@@ -632,7 +641,7 @@ def test_twin_and_look_alikes_come_from_the_same_celebrities():
         return [(np.zeros((8, 8, 3), np.uint8), f"{i}. {n} · {70 - i} % look-alike")
                 for i, n in enumerate(["Ann A", "Bob B", "Cy C", "Dee D"], 1)]
     match.people = 119
-    demo = app.build_demo({"pretrained": [("Your Top 4 Look-Alikes", match)]}, you_photo=fake_you)
+    demo = build({"pretrained": [("Your Top 4 Look-Alikes", match)]}, you_photo=fake_you)
     out = show(demo, found_for(demo))
     assert "Ann A" in out[by_id(demo, "title")] and 'among 119 <span class="nowrap">well-known</span> celebrities' in out[by_id(demo, "title")]
     also = out[by_id(demo, "also")]
@@ -653,7 +662,7 @@ def pick_demo():
         match.people = 119
         return match
     rows = {"pretrained": ["Ann A", "Bob B", "Cy C", "Dee D"], "ours": ["Gus G", "Bob B", "Eve E", "Fay F"]}
-    return app.build_demo({name: [("Your Top 4 Look-Alikes", row(names))] for name, names in rows.items()},
+    return build({name: [("Your Top 4 Look-Alikes", row(names))] for name, names in rows.items()},
                           you_photo=fake_you)
 
 
@@ -671,7 +680,7 @@ def test_a_tap_on_a_look_alike_swaps_them_with_the_twin():
     out = show(demo, found, picked=picked)
     title, listed = out[by_id(demo, "title")], out[by_id(demo, "also")]
     assert "Cy C" in title and "You also look like" in title and 'among 119 <span class="nowrap">well-known</span> celebrities' in title
-    assert "67&nbsp;%" in out[by_id(demo, "badge")] and out[by_id(demo, "twin")].max() == 3  # Cy C's % and photo
+    assert "67&nbsp;%" in out[by_id(demo, "badge")] and out[by_id(demo, "twin")]["value"].max() == 3  # Cy C's % and photo
     # the old twin takes Cy C's place in the list, so a tap brings them back
     assert re.findall(r'data-name="([^"]+)"', listed) == ["Bob B", "Ann A", "Dee D"]
     out = show(demo, found, picked="Ann A")
@@ -681,7 +690,7 @@ def test_a_tap_on_a_look_alike_swaps_them_with_the_twin():
     assert "Gus G" in out[by_id(demo, "title")] and "Our model" in out[by_id(demo, "twin-caption")]
     assert "Bob B" in show(demo, found, "ours", picked="Bob B")[by_id(demo, "title")]  # in both lists: stays
     # a new photo or "Try again" starts with the twin again
-    assert run(demo, "uploaded", "photo.jpg")[pick] is None and event_named(demo, "start_over").fn()[pick] is None
+    assert run(demo, "uploaded", "photo.jpg")[pick] is None and event_named(demo, "start_over").fn("en")[pick] is None
     assert run(demo, "take_photo", photo_uri())[pick] is None
 
 
@@ -697,31 +706,31 @@ def test_look_alikes_are_real_buttons():
 
 
 def test_one_row_shows_number_one_as_twin():
-    demo = app.build_demo(fake_matchers(models=("pretrained",)), you_photo=fake_you)
+    demo = build(fake_matchers(models=("pretrained",)), you_photo=fake_you)
     out = show(demo, found_for(demo))
     assert "pretrained/p1" in out[by_id(demo, "title")]
     assert re.findall(r'data-name="([^"]+)"', out[by_id(demo, "also")]) == ["pretrained/p2", "pretrained/p3", "pretrained/p4"]
 
 
 def test_face_points_switch_redraws_on_the_result_screen():
-    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    demo = build(fake_matchers(), you_photo=fake_you)
     box = by_id(demo, "points")
     redraw = event_named(demo, "redraw")
     assert (box._id, "input") in [tuple(t) for t in redraw.targets]  # only a click, not a change from the code
     found = found_for(demo)
-    out = redraw.fn(found, "photo.jpg", True)
+    out = redraw.fn(found, "photo.jpg", True, "en")
     you_view = out[by_id(demo, "you")]
     jpeg = np.frombuffer(base64.b64decode(you_view.split("base64,")[1].split('"')[0]), np.uint8)
     assert cv2.imdecode(jpeg, cv2.IMREAD_COLOR).min() > 200  # your photo with points (fake_you: white)
     assert inputs_of_show(demo)[3] not in out  # a tapped look-alike stays in the twin's place
-    assert redraw.fn(None, "photo.jpg", True) == {redraw.inputs[0]: gr.skip()}  # no result: only the switch
+    assert redraw.fn(None, "photo.jpg", True, "en") == {redraw.inputs[0]: gr.skip()}  # no result: only the switch
     assert any(s.trigger_after == index_of(demo, redraw) for s in events_named(demo, "show"))
 
 
 def test_face_off_one_row_and_two_rows():
     a, b, c, d = (np.full((4, 4, 3), i, np.uint8) for i in range(4))
     top3 = [(a, "1. Ann A · 72 % look-alike"), (b, "2. Bob B · 60 % look-alike"), (c, "3. Cy C · 51 % look-alike")]
-    twin, badge, title, also, name = app.face_off([top3])
+    twin, badge, title, also, name = app.face_off([top3], lang="en")
     assert twin is a and "72&nbsp;%" in badge and "Similar" in badge and "Ann A" in title and "<h1" in title
     assert also == top3[1:] and name == "Ann A"
     twin, badge, title, also, name = app.face_off([top3, [(d, "1. Dee D · 64 % look-alike")]],
@@ -744,7 +753,7 @@ def test_face_off_raw_score_and_escaping():
 
 
 def test_you_photo_and_note_html():
-    assert app.you_html(np.zeros((10, 10, 3), np.uint8)).startswith('<img class="you-photo" alt="You" src="data:image/jpeg;base64,')
+    assert app.you_html(np.zeros((10, 10, 3), np.uint8), "en").startswith('<img class="you-photo" alt="You" src="data:image/jpeg;base64,')
     assert app.note_html("") == "" and 'role="alert"' in app.note_html("<b>x") and "&lt;b&gt;x" in app.note_html("<b>x")
 
 
@@ -796,13 +805,14 @@ def test_your_photo_with_and_without_points(monkeypatch, lfw_people):
 
 
 def test_looking_for_your_twin_instead_of_gradios_timer():
-    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    demo = build(fake_matchers(), you_photo=fake_you)
     note = by_id(demo, "start-note")
     assert '[data-testid="status-tracker"].hidden { display: none !important; }' in app.CSS  # no "0.0s"
     for name, arg in (("take_photo", photo_uri()), ("uploaded", "photo.jpg")):
         assert event_named(demo, name).show_progress == "hidden"
         first, result = steps(demo, name, arg)
-        assert first == {note: '<p class="start-note looking" role="status">Looking for your twin …</p>'}
+        assert first[note] == '<p class="start-note looking" role="status">Looking for your twin …</p>'
+        assert "looking" in first.values() and len(first) == 2  # the note and its key
         assert screen_of(demo, result) == "result" and result[note] == ""  # the note goes away with the result
     assert steps(demo, "take_photo", "")[0][note].startswith('<p class="start-note" role="alert">The camera')
     demo = no_face_demo()
@@ -814,7 +824,7 @@ def test_looking_for_your_twin_instead_of_gradios_timer():
 def test_well_known_does_not_break_at_the_hyphen():
     assert ".nowrap { white-space: nowrap; color: inherit !important; font: inherit !important; }" in app.CSS
     assert app.no_break("119 well-known <b>") == '119 <span class="nowrap">well-known</span> &lt;b&gt;'
-    assert app.start_html(119).count('class="nowrap"') == 1
+    assert app.start_html(119, "en").count('class="nowrap"') == 1
     assert '<span class="nowrap">well-known</span>' in app.heading("You look most like", "Ann-Marie A", "among 119 well-known celebrities")
     assert "Ann-Marie A</h1>" in app.heading("x", "Ann-Marie A")  # the name itself is unchanged
 
@@ -843,14 +853,15 @@ def test_camera_preview_fills_a_rounded_box_with_a_face_guide():
     oval = re.search(r"#camera::before \{([^}]*)\}", css).group(1)
     assert "border: 3px dashed rgba(255, 255, 255, 0.75)" in oval and "border-radius: 50%" in oval
     assert "pointer-events: none" in oval
-    assert re.search(r'#camera::after \{ content: "Put your face here";', css)
+    assert re.search(r'#camera::after \{ content: "Gesicht hierhin";', css)  # German is the default
+    assert 'html[lang="en"] #camera::after { content: "Put your face here" !important; }' in css
     assert "#camera .capture-button, #camera .button-wrap, #camera .top-panel { display: none !important; }" in css
     assert ".countdown { position: absolute; inset: 0; z-index: 10;" in css  # above the oval (z-index 5)
-    assert "tile" not in (by_id(app.build_demo(fake_matchers(), you_photo=fake_you), "camera").elem_classes or [])
+    assert "tile" not in (by_id(build(fake_matchers(), you_photo=fake_you), "camera").elem_classes or [])
 
 
 def test_photo_row_has_8_different_random_people():
-    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    demo = build(fake_matchers(), you_photo=fake_you)
     [load] = events_named(demo, "random_faces")
     assert [tuple(t)[1] for t in load.targets] == ["load"]  # new people every time the page loads
     assert load.outputs == [by_id(demo, "faces")] and load.show_progress == "hidden"
@@ -858,7 +869,7 @@ def test_photo_row_has_8_different_random_people():
     people = [re.findall(r'<img alt="([^"]*)"', row) for row in rows]
     for row, names in zip(rows, people):
         assert len(names) == 8 and len(set(names)) == 8 and set(names) <= {f"Star {i}" for i in range(20)}
-        assert row.startswith('<ul class="faces-row" aria-label="Could you be one of them?">')
+        assert row.startswith('<ul class="faces-row" aria-labelledby="faces-title">')  # the heading, any language
         assert "<button" not in row and "data-name" not in row  # not clickable
         assert row.count('src="data:image/jpeg;base64,') == 8
     assert len({tuple(names) for names in people}) > 1  # random
@@ -878,7 +889,7 @@ def test_photo_row_with_a_small_gallery_and_without_portraits():
     for rows in matchers.values():
         for _, match in rows:
             del match.names
-    ids = {getattr(b, "elem_id", None) for b in app.build_demo(matchers, you_photo=fake_you).blocks.values()}
+    ids = {getattr(b, "elem_id", None) for b in build(matchers, you_photo=fake_you).blocks.values()}
     assert not ids & {"faces", "faces-heading"}
 
 
@@ -912,3 +923,152 @@ def test_portrait_crop_is_square_around_the_face():
     middle = np.zeros((100, 200, 3), np.uint8)
     middle[:, 50:150] = 255
     assert app.portrait_crop(middle, None, size=100).mean() == 255
+
+
+# --- language switch (#128) ---
+
+def switch_to(demo, lang, model="pretrained", key="", view=""):
+    """What the switch "DE | EN" sends back when the visitor clicks lang."""
+    return event_named(demo, "switch_language").fn(model, key, view, gr.EventData(None, {"lang": lang}))
+
+
+def test_every_text_exists_in_both_languages():
+    assert app.LANGUAGES == ("de", "en") and app.DEFAULT_LANG == "de"
+    german, english = app.TEXT["de"], app.TEXT["en"]
+    assert german.keys() == english.keys() and german["models"].keys() == english["models"].keys()
+    for key in english:
+        if isinstance(english[key], str):
+            assert german[key] and re.findall(r"{\w*}", german[key]) == re.findall(r"{\w*}", english[key]), key
+            assert ("&nbsp;" in german[key]) == ("&nbsp;" in english[key]), key
+    # the German texts from the issue, in simple German
+    for key, text in {"title": "Wer ist das?", "start_label": "KI-Gesichts-Demo",
+                      "start_heading": "Welchem Promi siehst du ähnlich?", "take_photo": "Foto machen",
+                      "upload": "oder Foto hochladen", "face_guide": "Gesicht hierhin",
+                      "faces_heading": "Bist du einer von ihnen?", "you": "Du", "twin": "Dein Zwilling",
+                      "result_lead": "Du siehst am meisten aus wie",
+                      "also": "Sieht auch aus wie · antippen zum Tauschen", "twin_source": "unter {n} bekannten Promis",
+                      "kicker": "Ähnlich", "try_again": "Nochmal", "to_ours": "Was sagt unser eigenes Modell?",
+                      "to_pretrained": "Fertiges Modell zeigen", "points": "Gesichtspunkte zeigen",
+                      "looking": "Suche deinen Zwilling …", "not_saved": "Dein Foto wird nicht gespeichert",
+                      "no_face": "Kein Gesicht gefunden. Versuch es nochmal mit dem Gesicht in der Mitte.",
+                      "scale": "0&nbsp;% = wie zwei Fremde, 100&nbsp;% = wie zwei Fotos derselben Person."}.items():
+        assert german[key] == text, key
+    assert german["start_line"].format(n=119) == ("Schau in die Kamera. Eine KI vergleicht dein Gesicht mit 119 "
+                                                  "bekannten Promis und findet deinen Zwilling.")
+    assert app.number(1747, "de") == "1.747" and app.number(1747, "en") == "1,747"
+
+
+def test_german_is_the_default():
+    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    assert demo.title == "Wer ist das?"
+    assert "Welchem Promi siehst du ähnlich?" in by_id(demo, "start-text").value
+    assert by_id(demo, "take-photo").value == "Foto machen" and by_id(demo, "upload").label == "oder Foto hochladen"
+    assert by_id(demo, "try-again").value == "Nochmal" and by_id(demo, "points").label == "Gesichtspunkte zeigen"
+    assert by_id(demo, "model").value == "Was sagt unser eigenes Modell?"
+    assert 'data-lang="de" lang="de" aria-pressed="true"' in by_id(demo, "lang").value
+    assert 'data-lang="en" lang="en" aria-pressed="false"' in by_id(demo, "lang").value
+    assert event_named(demo, "show").inputs[-1].value == "de"  # the language state
+    assert "document.documentElement.lang = 'de'" in app.ON_LOAD
+    assert 'html[lang="de"] #camera::after { content: "Gesicht hierhin" !important; }' in app.CSS
+    assert 'html[lang="en"] #camera::after { content: "Put your face here" !important; }' in app.CSS
+
+
+def test_switch_sits_in_the_header_next_to_the_privacy_line():
+    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    switch, privacy = by_id(demo, "lang"), by_id(demo, "not-saved")
+    assert switch.parent is privacy.parent and switch.parent.children.index(switch) == 1  # right of the line
+    assert "la-header" in switch.parent.parent.elem_classes
+    html_switch = app.lang_switch_html("en")
+    assert html_switch.startswith('<div class="lang-switch" role="group" aria-label="Language">')
+    assert '>DE</button> | <button' in html_switch and 'aria-label="Deutsch"' in html_switch
+    assert 'data-lang="en" lang="en" aria-pressed="true" aria-label="English">EN</button>' in html_switch
+    assert "trigger('click', {lang: button.dataset.lang})" in app.LANG_JS and switch.js_on_load == app.LANG_JS
+
+
+def test_switching_changes_all_texts_and_keeps_the_result_and_the_model():
+    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    [switch] = events_named(demo, "switch_language")
+    state, model, you, pick = inputs_of_show(demo)
+    points = by_id(demo, "points")
+    # only texts: the result, the photo, the tapped person, the model and the face points are not touched
+    assert not {state, model, you, pick} & set(switch.outputs)
+    out = switch_to(demo, "en", model="ours", key="no_face", view='<img class="you-photo" alt="Du" src="data:x">')
+    language = event_named(demo, "show").inputs[-1]
+    assert out[language] == "en"
+    assert out[by_id(demo, "brand")] == '<span class="brand">Who is it?</span>'
+    assert out[by_id(demo, "not-saved")] == '<span class="note">Your photo is not saved</span>'
+    assert "Which celebrity do you look like?" in out[by_id(demo, "start-text")]
+    assert out[by_id(demo, "take-photo")] == "Take a photo" and out[by_id(demo, "upload")]["label"] == "or upload a photo"
+    assert by_id(demo, "camera") not in out  # an update would draw the webcam again and stop it
+    assert "Could you be one of them?" in out[by_id(demo, "faces-heading")]
+    assert out[by_id(demo, "try-again")] == "Try again"
+    assert out[by_id(demo, "model")] == "Show the ready-made model"  # for the model on screen (ours)
+    assert out[points] == {"__type__": "update", "label": "Show face points"}  # the label, not the value
+    assert "like two strangers" in out[by_id(demo, "footnote")]
+    assert "No face found. Try again" in out[by_id(demo, "start-note")]  # a note on screen is translated
+    assert out[by_id(demo, "you")] == '<img class="you-photo" alt="You" src="data:x">'  # same photo, new alt
+    assert 'aria-pressed="true"' in out[by_id(demo, "lang")].split("EN</button>")[0].split('data-lang="en"')[1]
+    # then show() draws the stored result in the new language (no search), then the page's lang and title
+    show_after = [s for s in events_named(demo, "show") if s.trigger_after == index_of(demo, switch)]
+    assert show_after
+    page = [f for f in demo.fns.values() if f.trigger_after == index_of(demo, show_after[0])]
+    assert page and page[0].js == app.SET_PAGE_LANG and page[0].inputs == []
+    # a gr.State never reaches the browser, so the JS reads the pressed button of the switch
+    assert """querySelector('#lang button[aria-pressed="true"]')?.dataset.lang""" in app.SET_PAGE_LANG
+    assert "document.documentElement.lang = lang" in app.SET_PAGE_LANG
+    assert '"en": "Camera preview"' in app.SET_PAGE_LANG  # the camera's hidden label is set in the browser
+    assert '"de": "Wer ist das?"' in app.SET_PAGE_LANG and '"en": "Who is it?"' in app.SET_PAGE_LANG
+
+
+def test_the_result_is_drawn_again_in_the_new_language():
+    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    found = found_for(demo)
+    shown = event_named(demo, "show").fn
+    german, english = shown(found, "ours", "photo.jpg", "Bob B", "de"), shown(found, "ours", "photo.jpg", "Bob B", "en")
+    title, also, caption, badge = (by_id(demo, i) for i in ("title", "also", "twin-caption", "badge"))
+    assert "Du siehst am meisten aus wie" in german[title] and "unter 119 bekannten Promis" in german[title]
+    assert "You look most like" in english[title] and "well-known</span> celebrities" in english[title]
+    assert german[caption] == '<p class="figcap">Dein Zwilling · Unser Modell</p>'
+    assert english[caption] == '<p class="figcap">Your twin · Our model</p>'
+    assert "Ähnlich" in german[badge] and "Similar" in english[badge]
+    assert "Sieht auch aus wie · antippen zum Tauschen" in german[also]
+    twin = by_id(demo, "twin")
+    assert german[twin]["label"] == german[twin]["alt_text"] == "Dein Zwilling"
+    assert english[twin]["alt_text"] == "Your twin"
+    # the same people and %, only the words change
+    for key in (title, badge):
+        assert re.findall(r"ours/p\d|\d+&nbsp;%", german[key]) == re.findall(r"ours/p\d|\d+&nbsp;%", english[key])
+    assert german[twin]["value"] is english[twin]["value"]
+
+
+def test_try_again_keeps_the_language():
+    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    [again] = events_named(demo, "start_over")
+    language = event_named(demo, "show").inputs[-1]
+    assert again.inputs == [language] and language not in again.outputs  # read, never written
+    assert again.fn("en")[by_id(demo, "model")] == "What does our own model say?"
+    assert again.fn("de")[by_id(demo, "model")] == "Was sagt unser eigenes Modell?"
+    # after the camera is open again, the browser sets the page's language texts again (the camera's hidden label)
+    assert any(f.js == app.SET_PAGE_LANG for f in demo.fns.values()
+               if f.trigger_after is not None and demo.fns[f.trigger_after].js == app.OPEN_CAMERA)
+    # the other events also take the language and do not change it
+    for name in ("take_photo", "uploaded", "switch_model", "redraw", "show"):
+        event = event_named(demo, name)
+        assert event.inputs[-1] is language and language not in event.outputs, name
+
+
+def test_notes_and_the_photo_row_in_both_languages():
+    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    out = list(event_named(demo, "take_photo").fn("", "de"))[-1]
+    assert "Die Kamera ist nicht bereit." in out[by_id(demo, "start-note")]
+    first = list(event_named(demo, "uploaded").fn("photo.jpg", "de"))[0]
+    assert "Suche deinen Zwilling …" in first[by_id(demo, "start-note")]
+    assert app.note_for("", "de") == "" and app.note_for("no_face", "en") == app.note_html(app.TEXT["en"]["no_face"])
+    assert app.faces_heading_html("de") == '<h2 class="faces-heading" id="faces-title">Bist du einer von ihnen?</h2>'
+    assert app.relabel_you("", "en") == ""
+
+
+def test_unknown_language_in_a_click_changes_nothing():
+    demo = app.build_demo(fake_matchers(), you_photo=fake_you)
+    language = event_named(demo, "show").inputs[-1]
+    assert switch_to(demo, "fr") == {language: gr.skip()}
