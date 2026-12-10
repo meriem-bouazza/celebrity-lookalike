@@ -1,6 +1,6 @@
 % Related work (#90). Dataset numbers: results/celeba_counts.txt and results/lfw_counts.txt.
-\section{Related Work}
-\label{sec:related}
+\section{State of the Art}
+\label{sec:lookalike-related}
 
 \paragraph{Deep face embeddings.}
 DeepFace~\cite{taigman2014deepface} trained a deep network to classify several thousand people and used its features as a face representation.
@@ -27,4 +27,4 @@ The demo gallery uses LFW~\cite{huang2007lfw}, which has 13{,}233 photos of 5{,}
 All faces are detected and aligned with MTCNN~\cite{zhang2016mtcnn}, which finds five face points.
 Retrieval with nearest neighbours has a known problem in high dimensions: some points are the nearest neighbour of many other points (``hubs'')~\cite{radovanovic2010hubs}.
 In a look-alike demo, a few gallery people could then be shown to many visitors.
-We check this for our demo with photos of LFW people who are in no gallery: we count how many gallery people are ever chosen as twin, which ones are chosen most often, and a Gini value of these counts ([RESULT \#105]).
+We check this for our demo with photos of LFW people who are in no gallery: we count how many gallery people are ever chosen as twin, which ones are chosen most often, and a Gini value of these counts (Section~\ref{sec:lookalike-discussion}).
