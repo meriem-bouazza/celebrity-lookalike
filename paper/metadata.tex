@@ -1,0 +1,32 @@
+% Metadata for the AAIProceedings_WS2627 template. The proceedings repository is PUBLIC:
+% names, programme, biographies and links below are visible online once pushed.
+% AI help: abstract and biographies were drafted with AI help (Claude) from the paper
+% and docs/decisions.md ("Who:" lines); we checked and edited them.
+% TODO before upload: both authors check their biography.
+\ResetPaperMetadata
+\PaperTitle{ArcFace or Cross-Entropy with Few Photos per Person?}
+\PaperInstitution{Data Science, AI und Intelligente Systeme, Hochschule D\"usseldorf}
+\PaperEmail{}
+\PaperAbstract{Face search in photo archives or look-alike apps often has only a few photos of each person. We ask whether ArcFace, a loss with an angular margin, gives better face embeddings than plain cross-entropy when each training person has only 2, 5, 10 or 20 photos. We fine-tune a ResNet-18 on aligned CelebA faces with both losses, with the same settings and three seeds each, and measure Top-1 retrieval on 1{,}000 unseen people. With the same settings most differences are smaller than the spread over the seeds, so our hypothesis is not supported. With its own settings ArcFace is worse with 2 to 10 photos and better with 20 (66.8\,\% against 63.8\,\% Top-1). Cross-entropy was not tuned in the same way, and we used only one dataset.}
+\PaperKeywords{face recognition, face embeddings, ArcFace, few photos per person, retrieval}
+
+\ProjectRepository{https://github.com/meriem-bouazza/celebrity-lookalike}
+
+% Arguments: 1 name; 2 study programme; 3 biography (50--80 words, third person);
+% 4 portrait under authors/ (optional); 5 GitHub; 6 LinkedIn; 7 website (optional).
+\AddAuthor
+  {Meriem Bouazza}
+  {B.Sc. Data Science, AI und Intelligente Systeme}
+  {Meriem Bouazza is a student at Hochschule D\"usseldorf. In this project, Meriem Bouazza implemented the training pipeline and the ArcFace loss, ran the cross-entropy experiments, chose the ArcFace setting on the validation people, and computed the final test numbers and the error analysis by face attributes. Meriem Bouazza also built the local look-alike demo for the KI-Con, with the celebrity gallery, the look-alike scale and a German and English interface.}
+  {}
+  {}
+  {}
+  {}
+\AddAuthor
+  {Melina Tsigka}
+  {B.Sc. Data Science, AI und Intelligente Systeme}
+  {Melina Tsigka is a student at Hochschule D\"usseldorf. In this project, Melina Tsigka set up face detection and alignment with MTCNN, checked the licenses of the datasets and of the ready-made face model, and ran the ArcFace experiments. Melina Tsigka also measured whether the look-alike demo gives every visitor the same celebrity twin and wrote the first drafts of the method and results sections of this paper.}
+  {}
+  {}
+  {}
+  {}

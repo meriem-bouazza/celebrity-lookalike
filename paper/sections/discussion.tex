@@ -1,0 +1,32 @@
+% Discussion and limitations. Numbers: results/, docs/decisions.md (entries "Does the hypothesis
+% hold?", "Error analysis with the attributes", "Does everyone get the same twin?").
+% AI help: the whole section was drafted with AI help (Claude) from these sources,
+% then checked by us against the tables.
+\section{Discussion \& Limitations}
+\label{sec:lookalike-discussion}
+
+\paragraph{Why ArcFace did not help with few photos.}
+We expected the margin to help most when each person has few photos.
+We found the opposite: with its own settings, ArcFace helped only with 20 photos.
+One possible explanation, which we did not test, is that the weight of each person in the ArcFace head is learned from only 2 to 10 photos, and the margin pushes the network to separate exactly these photos.
+The validation curves fit this: ArcFace reaches its best epoch earlier and then gets worse, while cross-entropy keeps improving.
+
+\paragraph{Threats to validity.}
+Cross-entropy was not tuned like ArcFace, so the gain with $N = 20$ may be smaller with a fair tuning budget.
+We used one dataset, one small network and about 2{,}000 training people, far fewer than in the ArcFace paper, and three seeds per setting.
+CelebA shows celebrities in mostly professional photos, so the numbers may not transfer to webcam photos.
+
+\paragraph{Bias.}
+All models find photos of men 6 to 16 points more often than photos of women.
+In the demo, women may therefore get less fitting look-alikes.
+We only describe this gap; we did not try to reduce it.
+
+\paragraph{Does everyone get the same twin?}
+For the demo we used 4{,}066 LFW people who are in no gallery as visitors.
+Every one of the 119 celebrities in the demo gallery is the twin at least once.
+The most common twin comes up for 4.6\,\% of the visitors with our model, about five times the fair share of 0.8\,\%.
+The Gini value of the counts is 0.47 (random: 0.10), so the twins are clearly more uneven than chance, but no single face is the twin for everybody~\cite{radovanovic2010hubs}.
+These visitors are mostly men and politicians, unlike the guests of the KI-Con.
+
+\paragraph{Privacy.}
+We show no CelebA photos outside our team, the demo runs only on our laptop, and webcam photos are not stored in the repository.

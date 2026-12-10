@@ -1,0 +1,20 @@
+\documentclass[../../proceedings/main.tex]{subfiles}
+\begin{document}
+% Paper for the AAIProceedings_WS2627 template (github.com/dmu1981/AAIProceedings_WS2627).
+% This folder is copied to papers/<team-name>/ in the fork; it only compiles there,
+% because the layout comes from ../../proceedings/main.tex. Metadata: metadata.tex.
+% The sections are in sections/, one file per section.
+\begin{refsection}[\subfix{references.bib}]
+\input{\subfix{metadata.tex}}
+\PaperHeading
+
+\input{\subfix{sections/introduction.tex}}
+\input{\subfix{sections/related_work.tex}}
+\input{\subfix{sections/method.tex}}
+\input{\subfix{sections/results.tex}}
+\input{\subfix{sections/discussion.tex}}
+\input{\subfix{sections/conclusion.tex}}
+
+\printbibliography[heading=subbibliography,title={References}]
+\end{refsection}
+\end{document}
