@@ -52,6 +52,18 @@ def test_tuned_table_adds_third_line(tmp_path, monkeypatch, split):
     assert out.read_bytes()[:4] == b"\x89PNG"
 
 
+def test_paper_figure_has_one_small_top1_panel(tmp_path, monkeypatch):
+    write_summary(tmp_path / "summary.csv", ["ce", "arcface"], "test")
+    write_summary(tmp_path / "tuned.csv", ["arcface"], "test")
+    out = tmp_path / "plot.pdf"
+    fig = plotted_figure(monkeypatch, ["--summary", str(tmp_path / "summary.csv"), "--tuned", str(tmp_path / "tuned.csv"),
+                                       "--split", "test", "--baseline", str(tmp_path / "none.txt"),
+                                       "--out", str(out), "--paper"])
+    assert [ax.get_title(loc="left") for ax in fig.axes] == ["Top 1"]
+    assert fig.get_size_inches()[0] < 4  # fits one column of the two-column paper
+    assert out.read_bytes()[:4] == b"%PDF"
+
+
 def test_tuned_table_without_the_split_stops(tmp_path):
     write_summary(tmp_path / "summary.csv", ["ce", "arcface"], "test")
     write_summary(tmp_path / "tuned.csv", ["arcface"], "val")  # before final_eval: no test rows yet
