@@ -170,6 +170,13 @@ python -m whoisit.attributes
 python -m whoisit.error_analysis
 ```
 
+Do the look-alikes share more of the 40 attributes than a random other person (#110)? The twin is the most similar photo of another test person. Results in `results/tables/twin_attributes.csv` and `twin_attributes_runs.csv`, for ArcFace with its own settings in `twin_attributes_arcface_own.csv` and `twin_attributes_runs_arcface_own.csv`:
+
+```
+python -m whoisit.twin_attributes
+python -m whoisit.twin_attributes --runs-dir results/tuning/m0.5_ep10 --out-runs results/tables/twin_attributes_runs_arcface_own.csv --out results/tables/twin_attributes_arcface_own.csv
+```
+
 ### 6. Figures
 
 On a laptop, from the tables and the `result.json` files (all go to `results/figures/`):
