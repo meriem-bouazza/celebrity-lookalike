@@ -1,5 +1,5 @@
 gallery,model,photos,people,stranger_pairs,same_pairs,strangers_median,strangers_p99,same_median,same_p90
 big,pretrained,5643,1747,15911185,7718,0.027,0.411,0.767,0.881
 big,ours,5643,1747,15911185,7718,0.012,0.277,0.373,0.588
-celeb,pretrained,595,119,175525,1190,0.027,0.416,0.670,0.809
-celeb,ours,595,119,175525,1190,0.010,0.249,0.237,0.460
+celeb,pretrained,595,119,175525,1190,0.027,0.416,0.672,0.810
+celeb,ours,595,119,175525,1190,0.010,0.249,0.240,0.461
