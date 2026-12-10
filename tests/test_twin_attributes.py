@@ -24,6 +24,14 @@ def test_random_partner_is_another_person_and_fixed_by_the_seed():
     assert not (first == twin_attributes.random_index(labels, seed=1)).all()
 
 
+def test_random_partner_of_the_same_sex():
+    labels = np.repeat(np.arange(6), 2)
+    male = np.array([True] * 6 + [False] * 6)
+    index = twin_attributes.random_index(labels, seed=0, group=male)
+    assert (labels[index] != labels).all()
+    assert (male[index] == male).all()
+
+
 def test_shared_attributes_by_hand():
     has = pd.DataFrame({"Male": [True, True, False], "Smiling": [True, False, False]})
     # photo 0 with photo 1: Male same, Smiling different; photo 1 with 2: Smiling same; photo 2 with 0: none
@@ -53,9 +61,14 @@ def test_both_tables_are_written(tmp_path, capsys):
     assert list(runs["n"][::7]) == ["2", "2", "10", "10"]
     # the random partner does not depend on the model
     assert runs.groupby("attribute")["random"].nunique().eq(1).all()
+    assert runs.groupby("attribute")["random_same_sex"].nunique().eq(1).all()
+    # a partner of the same sex always has the same value for Male
+    assert set(runs.loc[runs["attribute"] == "Male", "random_same_sex"]) == {"100.00"}
 
     assert list(mean.columns) == ["loss", "n", "attribute", "seeds", "twin_mean", "random_mean",
-                                  "difference_mean", "difference_min", "difference_max"]
+                                  "difference_mean", "difference_min", "difference_max",
+                                  "random_same_sex_mean", "difference_same_sex_mean",
+                                  "difference_same_sex_min", "difference_same_sex_max"]
     assert len(mean) == 2 * (1 + len(NAMES)) and set(mean["seeds"]) == {"2"}
     assert "test: 3 people, 9 photos" in capsys.readouterr().out
 
