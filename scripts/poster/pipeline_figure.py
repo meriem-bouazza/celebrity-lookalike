@@ -49,13 +49,15 @@ def face_box(image: np.ndarray, points: np.ndarray, device: str) -> np.ndarray:
 
 
 def crop_around(image: np.ndarray, box: np.ndarray, aspect: float) -> tuple[np.ndarray, float, float]:
-    """The full-height crop with the given aspect (width / height), centered on the face box.
-    Returns the crop and its left / top offset in the photo."""
+    """The largest crop with the given aspect (width / height), centered on the face box (a landscape photo
+    keeps its full height, a portrait photo its full width). Returns the crop and its left / top offset."""
     height, width = image.shape[:2]
     w = min(width, height * aspect)
-    x = (box[0] + box[2]) / 2
-    left = min(max(x - w / 2, 0), width - w)
-    return image[:, int(left):int(left + w)], int(left), 0
+    h = w / aspect
+    x, y = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    left = int(min(max(x - w / 2, 0), width - w))
+    top = int(min(max(y - h / 2, 0), height - h))
+    return image[top:top + int(h), left:left + int(w)], left, top
 
 
 def arrow(ax, x0: float, x1: float, y: float) -> None:
@@ -65,7 +67,7 @@ def arrow(ax, x0: float, x1: float, y: float) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--photo", type=Path, default=FIGURES / "me.jpg")
+    parser.add_argument("--photo", type=Path, default=FIGURES / "example_face.jpg")
     parser.add_argument("--font-dir", type=Path, default=None, help="folder with the Inter and Space Grotesk .ttf files")
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--out", type=Path, default=FIGURES / "pipeline.png")
