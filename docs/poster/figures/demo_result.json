@@ -1,0 +1,12 @@
+{
+  "you": "docs\\poster\\figures\\me.jpg",
+  "celebrity": "docs\\poster\\figures\\shakira_wikimedia.jpg",
+  "model": "pretrained",
+  "cosine": 0.2573,
+  "percent": 27,
+  "scale": {
+    "stranger_median": 0.026848049834370613,
+    "same_median": 0.7669464349746704,
+    "same_p90": 0.8808141767978669
+  }
+}
