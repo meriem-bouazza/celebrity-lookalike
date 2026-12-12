@@ -1,0 +1,67 @@
+% Results (#88). Numbers: results/tables/summary.csv, results/tables/summary_arcface_own.csv,
+% results/tables/error_analysis.csv, results/baseline_imagenet.txt and docs/decisions.md.
+% Figures: python -m whoisit.plot --split test --tuned results/tables/summary_arcface_own.csv --paper --out paper/figures/results_test.pdf
+%          python -m whoisit.plot_curves --n 20 --out paper/figures/val_curves_n20.pdf
+% AI help: the whole section was drafted with AI help (Claude) from these files,
+% then checked by us against the tables.
+\section{Results \& Evaluation}
+\label{sec:lookalike-results}
+
+Table~\ref{tab:lookalike-test} and Figure~\ref{fig:lookalike-test} show Top-1 on the 1{,}000 test people.
+Without training on faces, the ImageNet network reaches 12.2\,\% Top-1 and 22.6\,\% Top-5.
+All trained models are better, and all of them improve strongly with more photos per person: from 15 to 17\,\% with $N = 2$ to 64 to 67\,\% with $N = 20$.
+
+\begin{table}[t]
+  \centering
+  \small
+  \caption{Top-1 (\%) on the test people: mean of 3 seeds, lowest to highest seed in brackets. CE: cross-entropy. AF: ArcFace with the same settings as CE. AF own: ArcFace with its own settings (10 epochs).}
+  \label{tab:lookalike-test}
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{rccc}\toprule
+    $N$ & CE & AF & AF own \\ \midrule
+    2  & 16.0 {\scriptsize (15.7--16.2)} & 16.6 {\scriptsize (16.4--16.8)} & 14.6 {\scriptsize (14.4--14.9)} \\
+    5  & 30.0 {\scriptsize (28.7--31.3)} & 28.3 {\scriptsize (27.2--29.1)} & 25.3 {\scriptsize (24.7--25.9)} \\
+    10 & 48.5 {\scriptsize (47.8--49.8)} & 49.1 {\scriptsize (48.7--49.4)} & 46.5 {\scriptsize (45.7--47.1)} \\
+    20 & 63.8 {\scriptsize (63.1--64.6)} & 64.4 {\scriptsize (64.1--64.7)} & 66.8 {\scriptsize (66.7--67.0)} \\ \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/results_test.pdf}
+  \caption{Top-1 on the test people against the number of training photos per person. Line: mean of 3 seeds; band: lowest to highest seed.}
+  \label{fig:lookalike-test}
+\end{figure}
+
+\paragraph{Same settings for both losses.}
+ArcFace minus cross-entropy is $+0.5$, $-1.7$, $+0.6$ and $+0.6$ points in Top-1 for $N = 2, 5, 10, 20$.
+Most of these differences are smaller than the spread over the seeds.
+Only with $N = 2$ are all ArcFace seeds above all cross-entropy seeds, and only by about half a point.
+In Top-5 the differences are $+0.1$, $-4.0$, $-1.6$ and $-0.4$ points; the only difference larger than the spread is $N = 5$, where cross-entropy is better.
+So our hypothesis is not supported: ArcFace is not clearly better with few photos, and the gap does not shrink with more photos.
+
+\paragraph{Validation curves.}
+Figure~\ref{fig:lookalike-curves} shows why the same settings may not suit ArcFace.
+With $N = 20$, ArcFace reaches its best validation Top-1 at epoch 8 (72.7\,\%) and then slowly loses 2 points until epoch 20, while cross-entropy is best at the last epoch (70.1\,\%).
+Because the last epoch counts, this costs ArcFace more than cross-entropy.
+With $N = 2$ both curves are flat after about epoch 10.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.85\columnwidth]{figures/val_curves_n20.pdf}
+  \caption{Top-1 on the validation people per epoch for $N = 20$, with the best epoch of the mean line marked.}
+  \label{fig:lookalike-curves}
+\end{figure}
+
+\paragraph{ArcFace with its own settings.}
+With 10 instead of 20 epochs, ArcFace is worse than cross-entropy with few photos ($-1.4$, $-4.6$ and $-2.1$ points for $N = 2, 5, 10$) and better with many ($+3.0$ points for $N = 20$, 66.8\,\% against 63.8\,\%).
+For every $N$ the seed ranges of the two do not overlap.
+Top-5 shows the same pattern (81.4\,\% against 80.2\,\% for $N = 20$).
+This is the opposite of our hypothesis: ArcFace helped with many photos per person, not with few.
+Cross-entropy was not tuned, so this comparison favors ArcFace slightly.
+
+\paragraph{Errors by face attribute.}
+Using five CelebA attributes, we compared Top-1 of test photos with and without each attribute.
+Blurry photos are the hardest for every $N$ ($-7.5$ points with $N = 2$ and $-23.6$ with $N = 20$, cross-entropy).
+Photos of men are found 6 to 16 points more often than photos of women.
+ArcFace shows the same pattern.

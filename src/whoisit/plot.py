@@ -6,6 +6,7 @@ With --tuned a third line shows ArcFace with its own settings from a second tabl
 
 Example: python -m whoisit.plot
 Example: python -m whoisit.plot --split test --tuned results/tables/summary_arcface_own.csv
+Paper (one small Top 1 panel): add --paper --out paper/figures/results_test.pdf
 """
 import argparse
 import csv
@@ -35,6 +36,7 @@ def parse_args(argv=None):
     parser.add_argument("--baseline", type=Path, default=BASELINE_FILE)
     parser.add_argument("--split", default="val", help="val or test, the rows of summary.csv to plot")
     parser.add_argument("--out", type=Path, help="default: results/figures/results_<split>.png")
+    parser.add_argument("--paper", action="store_true", help="only Top 1, one column wide (two-column paper)")
     return parser.parse_args(argv)
 
 
@@ -52,12 +54,14 @@ def load_baseline(path):
     return {f"top{k}": float(re.search(rf"top {k}: ([\d.]+)%", text).group(1)) for k in (1, 5)}
 
 
-def plot(rows, baseline, split, out, tuned_rows=()):
-    fig, axes = plt.subplots(1, 2, figsize=(9, 5), sharey=True)
+def plot(rows, baseline, split, out, tuned_rows=(), paper=False):
+    metrics = {"top1": METRICS["top1"]} if paper else METRICS
+    fig, axes = plt.subplots(1, len(metrics), figsize=(3.4, 2.6) if paper else (9, 5), sharey=True, squeeze=False)
+    axes = axes[0]
     ns = sorted({int(row["n"]) for row in [*rows, *tuned_rows]})
     lines = [(rows, loss, label, color, "o") for loss, (label, color) in LOSSES.items()]
     lines.append((tuned_rows, "arcface", *TUNED, "s"))
-    for ax, (metric, title) in zip(axes, METRICS.items()):
+    for ax, (metric, title) in zip(axes, metrics.items()):
         for line_rows, loss, label, color, marker in lines:
             points = sorted((int(r["n"]), float(r[f"{metric}_mean"]), float(r[f"{metric}_min"]),
                              float(r[f"{metric}_max"])) for r in line_rows if r["loss"] == loss)
@@ -81,6 +85,14 @@ def plot(rows, baseline, split, out, tuned_rows=()):
         for side in ("top", "right"):
             ax.spines[side].set_visible(False)
     axes[0].set_ylabel(f"Accuracy on {'validation' if split == 'val' else 'test'} people (%)", color=MUTED)
+    if paper:
+        # the caption explains line and band; the legend fits in the empty top left (the lines rise to the right)
+        axes[0].legend(loc="upper left", frameon=False, fontsize=6)
+        fig.tight_layout()
+        out.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(out)
+        plt.close(fig)
+        return
     # legend in both panels, so each panel can be read alone (e.g. on the poster);
     # below the panel, because with three lines it covers the lines at the top
     for ax in axes:
@@ -101,7 +113,7 @@ def main(argv=None):
     except ValueError as error:
         raise SystemExit(f"error: {error}")
     baseline = load_baseline(args.baseline) if args.baseline.exists() else None
-    plot(rows, baseline, args.split, out, tuned_rows)
+    plot(rows, baseline, args.split, out, tuned_rows, args.paper)
     print("saved", out)
 
 

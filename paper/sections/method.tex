@@ -1,0 +1,62 @@
+% Method (#88). Numbers: docs/decisions.md, results/baseline_imagenet.txt, src/whoisit/.
+% AI help: the whole section was drafted with AI help (Claude) from docs/decisions.md
+% and the code, then checked by us against results/ and the code.
+\section{Method}
+\label{sec:lookalike-method}
+
+\paragraph{Data and split by person.}
+We train and test on CelebA~\cite{liu2015celeba}.
+We only use people with at least 20 photos (6{,}348 of 10{,}177) and split them once, with seed 42, into 2{,}000 training, 500 validation and 1{,}000 test people.
+Nobody is in two groups, so the test people are never seen in training.
+For each training person we draw the training photos once.
+The $N = 2$ photos are part of the $N = 5$ photos, and so on up to $N = 20$, so only the number of photos changes between the settings.
+After alignment, 1{,}983 training people still have 20 photos; we use these same people for every $N$ (3{,}966 to 39{,}660 photos).
+Each validation and test person has up to 10 photos (4{,}988 validation and 9{,}964 test photos).
+
+\paragraph{Alignment.}
+All photos are aligned with MTCNN~\cite{zhang2016mtcnn} (minimum confidence 0.9): it finds the face and five points (eyes, nose, mouth corners), and we warp the face onto a fixed template of $112 \times 112$ pixels.
+We do this also for CelebA, although its photos are already cropped, because the crops show hair and background, while the demo uses MTCNN on webcam photos.
+Training, test and demo photos then look the same.
+MTCNN found a face in 99.7\,\% of the 61{,}990 CelebA photos we use; photos without a face are left out.
+
+\paragraph{Network.}
+We use a ResNet-18~\cite{he2016resnet} with ImageNet weights.
+Its last layer is replaced by a linear layer with batch normalization that outputs the 512 numbers of the embedding.
+For training, a head on top of the embedding gives one score per training person.
+After training the head is dropped, and faces are compared with the cosine similarity of their embeddings.
+
+\paragraph{The two losses.}
+The cross-entropy head is a linear layer with one output per person, followed by softmax and the cross-entropy loss.
+The ArcFace head~\cite{deng2019arcface} normalizes the embedding $x$ and the weight $w_j$ of each person $j$, so the score depends only on the angle $\theta_j$ between them.
+For the correct person $y$ it adds the margin $m$ to the angle:
+\begin{equation}
+  L = -\log \frac{e^{s\cos(\theta_y + m)}}{e^{s\cos(\theta_y + m)} + \sum_{j \neq y} e^{s\cos\theta_j}} .
+  \label{eq:lookalike-arcface}
+\end{equation}
+A photo therefore only gets a low loss if it is clearly closer to its own person than to all others.
+We use the scale $s = 64$ and the margin $m = 0.5$ from the ArcFace paper.
+Everything else is the same for both losses: the network, the photos, and for the same seed also the order of the photos and the flips.
+
+\paragraph{Training.}
+We train with AdamW, a learning rate of 0.0003 that falls to 0 with a cosine schedule, and a batch size of 128.
+The only augmentation is a random flip from left to right.
+Every run trains for 20 epochs, and the model from the last epoch counts, not the best one.
+We chose these settings mainly with cross-entropy on the validation people.
+With 2 losses, 4 values of $N$ and 3 seeds (42, 43, 44) this gives 24 runs.
+They ran on one NVIDIA RTX 4070 Ti SUPER; a run with $N = 20$ takes about 15 minutes.
+
+\paragraph{ArcFace with its own settings.}
+In the first comparison ArcFace got the settings that were chosen for cross-entropy.
+To make it fairer, we gave ArcFace its own settings in a second step.
+We wrote the rules down before any new run: four settings (10 or 20 epochs, margin 0.3 or 0.5), one run each with seed 42 for $N = 2$ and $N = 20$, judged on the validation people only.
+Settings at most 1 point below the best mean Top-1 count as equal, and among them the one with fewer epochs and then margin 0.5 wins.
+All four settings were within 0.9 points, so we chose 10 epochs with margin 0.5 and trained it for all $N$ and seeds.
+Cross-entropy was not tuned in the same way.
+
+\paragraph{How we measure.}
+There is no correct answer for ``looks similar'', so we measure whether the embedding finds other photos of the same person.
+Every test photo is the query once, and all other test photos are the gallery.
+Top-1 is right if the most similar photo, by cosine similarity, shows the same person; Top-5 is right if one of the five most similar photos does.
+We report the mean over the three seeds and, as the spread, the lowest and the highest seed.
+As a baseline we use the ResNet-18 with ImageNet weights and no training on faces.
+Each final setting was evaluated once on the test people; all choices were made on the validation people.
