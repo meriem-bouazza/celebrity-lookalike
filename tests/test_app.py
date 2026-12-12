@@ -298,8 +298,6 @@ def fake_matchers(models=("pretrained", "ours"), rows=("Your Top 4 Look-Alikes",
     for name in models:
         for _, match in matchers[name]:
             match.people = 119
-            match.names = [f"Star {i}" for i in range(20)]  # the people of the photo row on the start screen
-            match.portrait = lambda person: np.zeros((8, 8, 3), np.uint8)
     return matchers
 
 
@@ -391,17 +389,18 @@ def test_header_and_start_screen():
     upload = by_id(demo, "upload")
     assert isinstance(upload, gr.UploadButton) and upload.label == "or upload a photo" and "link-button" in upload.elem_classes
     # the webcam preview on the right; Gradio's own capture button is hidden, "Take a photo" takes the photo
-    assert start.startswith('<p class="start-label">Face AI demo</p><h1 class="start-heading">')  # FACE AI DEMO in CSS
+    assert start.startswith('<h1 class="start-heading">')  # no small label above the question (#130)
     camera = by_id(demo, "camera")
     assert isinstance(camera, gr.Image) and camera.sources == ["webcam"] and not camera.streaming
-    # one centered column, top to bottom: texts, camera, buttons, note, the photo row
+    # one centered column, top to bottom: texts, camera, buttons, note, the three steps (#130)
     screen = by_id(demo, "start-screen")
     assert isinstance(screen, gr.Column)
     order = [getattr(child, "elem_id", None) or getattr(child, "elem_classes", None) for child in screen.children]
-    assert [o for o in order if o in ("start-text", "camera", ["start-actions"], "start-note", "faces-heading",
-                                      "faces")] == ["start-text", "camera", ["start-actions"], "start-note",
-                                                    "faces-heading", "faces"]
-    assert by_id(demo, "faces-heading").value == '<h2 class="faces-heading" id="faces-title">Could you be one of them?</h2>'
+    assert [o for o in order if o in ("start-text", "camera", ["start-actions"], "start-note", "guide")] == [
+        "start-text", "camera", ["start-actions"], "start-note", "guide"]
+    assert by_id(demo, "guide").value == app.guide_html("en")
+    ids = {getattr(b, "elem_id", None) for b in demo.blocks.values()}
+    assert not ids & {"faces", "faces-heading"}  # the photo row is gone (#130)
     assert by_id(demo, "take-photo").parent is by_id(demo, "upload").parent  # side by side
     assert "(" + app.OPEN_CAMERA + ")()" in app.ON_LOAD  # it opens when the page opens
     assert by_id(demo, "start-screen").visible is True
@@ -505,9 +504,11 @@ def test_faceoff_photos_are_side_by_side_with_the_circle_in_its_own_column():
     assert isinstance(left, gr.Column) and isinstance(right, gr.Column) and middle is by_id(demo, "badge")
     assert by_id(demo, "you") in left.children
     assert by_id(demo, "twin") in right.children and by_id(demo, "twin-caption") in right.children
-    # the same size: 440 px high, and both columns share the width equally
-    assert by_id(demo, "twin").height == 440
-    assert re.search(r"\.you-photo \{[^}]*height: 440px", app.CSS)
+    # the same size: both photos use PHOTO_H, and both columns share the width equally
+    assert by_id(demo, "twin").height == app.PHOTO_H
+    assert re.search(r"\.you-photo \{[^}]*height: " + re.escape(app.PHOTO_H) + ";", app.CSS)
+    # the height follows the window (like the start screen), at most 440 px, so the result fits on one screen
+    assert app.PHOTO_H == "clamp(160px, calc(100dvh - 510px), 440px)"
     assert re.search(r"\.faceoff > \.column \{ flex: 1 1 0 !important;", app.CSS)
     # the circle is not laid over the photos, so it never covers a face
     badge_css = re.search(r"\.score-badge \{([^}]*)\}", app.CSS).group(1)
@@ -833,14 +834,17 @@ def test_start_screen_is_one_centered_column_that_fits_the_window():
     css = app.CSS
     start = re.search(r"\.start-screen \{([^}]*)\}", css).group(1)
     assert "max-width: 1100px" in start and "text-align: center" in start
-    # the camera and the photo row are sized with the window height, so the page fits without scrolling
-    assert "--cam-h: clamp(200px, calc(73dvh - 235px), 620px)" in start and "--face: clamp(48px, 8.5dvh, 92px)" in start
-    assert re.search(r"\.start-label \{[^}]*letter-spacing: 3px; text-transform: uppercase;\s*color: #7a4a63", css)
+    # the camera gets all the height the rest does not need, so the page fits without scrolling (#130)
+    assert "--cam-h: clamp(200px, calc(86dvh - 224px), 1000px)" in start
+    # the column fills the window below the header, and its content is centered in it
+    assert "min-height: calc(100dvh - 109px)" in start and "justify-content: center" in start
+    assert "padding-top" not in start  # the space above and below is the same
+    assert ".start-label" not in css and ".faces-row" not in css and "--face" not in css
     assert re.search(r"\.start-actions \{ justify-content: center", css)
-    assert "#start-screen:has(.start-note) #faces-heading { display: none !important; }" in css
+    assert "#start-screen:has(.start-note) #guide { display: none !important; }" in css  # a note takes its place
     assert ".gradio-container { width: 100% !important; max-width: 1280px" in css
     phone = css[css.index("@media (max-width: 760px)"):]
-    assert "grid-template-columns: repeat(4, var(--face))" in phone  # on a phone: two rows of 4
+    assert ".steps { flex-direction: column;" in phone  # on a phone: the steps are stacked
 
 
 def test_camera_preview_fills_a_rounded_box_with_a_face_guide():
@@ -853,6 +857,13 @@ def test_camera_preview_fills_a_rounded_box_with_a_face_guide():
     oval = re.search(r"#camera::before \{([^}]*)\}", css).group(1)
     assert "border: 3px dashed rgba(255, 255, 255, 0.75)" in oval and "border-radius: 50%" in oval
     assert "pointer-events: none" in oval
+    # 70 % of the preview height, shaped like a face (width 0.75 of the height), centered (#130)
+    assert "left: 50%; top: 50%; height: 70%; width: auto;" in oval and "aspect-ratio: 3 / 4" in oval
+    assert "transform: translate(-50%, -50%)" in oval
+    # the label sits in the middle of the free space above the oval (the top 15 %), a bit bigger
+    guide = re.search(r"#camera::after \{([^}]*)\}", css).group(1)
+    assert "top: 7.5%" in guide and "bottom" not in guide and "transform: translate(-50%, -50%)" in guide
+    assert "font-size: 18px" in guide and "background: rgba(62, 35, 51, 0.55)" in guide
     assert re.search(r'#camera::after \{ content: "Gesicht hierhin";', css)  # German is the default
     assert 'html[lang="en"] #camera::after { content: "Put your face here" !important; }' in css
     assert "#camera .capture-button, #camera .button-wrap, #camera .top-panel { display: none !important; }" in css
@@ -860,69 +871,30 @@ def test_camera_preview_fills_a_rounded_box_with_a_face_guide():
     assert "tile" not in (by_id(build(fake_matchers(), you_photo=fake_you), "camera").elem_classes or [])
 
 
-def test_photo_row_has_8_different_random_people():
-    demo = build(fake_matchers(), you_photo=fake_you)
-    [load] = events_named(demo, "random_faces")
-    assert [tuple(t)[1] for t in load.targets] == ["load"]  # new people every time the page loads
-    assert load.outputs == [by_id(demo, "faces")] and load.show_progress == "hidden"
-    rows = [load.fn() for _ in range(20)]
-    people = [re.findall(r'<img alt="([^"]*)"', row) for row in rows]
-    for row, names in zip(rows, people):
-        assert len(names) == 8 and len(set(names)) == 8 and set(names) <= {f"Star {i}" for i in range(20)}
-        assert row.startswith('<ul class="faces-row" aria-labelledby="faces-title">')  # the heading, any language
-        assert "<button" not in row and "data-name" not in row  # not clickable
-        assert row.count('src="data:image/jpeg;base64,') == 8
-    assert len({tuple(names) for names in people}) > 1  # random
+def test_guide_has_three_quiet_steps_with_icons():
+    for lang, texts in {"de": ["Foto machen", "Promi-Zwilling sehen und auswählen", "Selfie mit deinem Promi machen"],
+                        "en": ["Take a photo", "See your celebrity twin and pick one",
+                               "Take a selfie with your celebrity"]}.items():
+        guide = app.guide_html(lang)
+        assert [app.TEXT[lang][f"step_{i}"] for i in (1, 2, 3)] == texts
+        assert guide.startswith(f'<ol class="steps" aria-label="{app.TEXT[lang]["steps_label"]}">')
+        items = re.findall(r"<li>(.*?)</li>", guide)
+        assert len(items) == 3
+        for i, (item, text) in enumerate(zip(items, texts), start=1):
+            assert item.startswith("<svg") and 'aria-hidden="true"' in item and 'stroke="currentColor"' in item
+            assert item.endswith(f'<span class="step-number">{i}</span><span>{text}</span>')
+        assert "<button" not in guide and "<a " not in guide and "onclick" not in guide  # not clickable
+    assert app.TEXT["de"]["steps_label"] == "So geht's" and app.TEXT["en"]["steps_label"] == "How it works"
+    css = app.CSS
+    steps = re.search(r"\.steps \{([^}]*)\}", css).group(1)
+    assert "display: flex" in steps and "list-style: none" in steps  # one row on a computer
+    item = re.search(r"\.steps li \{([^}]*)\}", css).group(1)
+    assert "font-size: 18px" in item and "color: #6e5563" in item  # quiet: the muted text color
+    assert re.search(r"\.step-number \{[^}]*color: #7a4a63", css)
 
 
-def test_photo_row_with_a_small_gallery_and_without_portraits():
-    class Few:
-        names = ["Ann A", "Bob B"]
-
-        @staticmethod
-        def portrait(name):
-            return np.zeros((8, 8, 3), np.uint8)
-
-    assert len(re.findall("<li>", app.faces_html(Few))) == 2  # all of them, not more
-    assert app.faces_html(object()) == ""
-    matchers = fake_matchers()
-    for rows in matchers.values():
-        for _, match in rows:
-            del match.names
-    ids = {getattr(b, "elem_id", None) for b in build(matchers, you_photo=fake_you).blocks.values()}
-    assert not ids & {"faces", "faces-heading"}
-
-
-def test_portrait_is_the_most_typical_photo(tmp_path, fake_model, monkeypatch):
-    # Ann's photo p2 is far from her other photos (like a photo where the face points belong to someone else)
-    write_gallery(tmp_path, identities=("Ann_A", "Ann_A", "Ann_A", "Bob_B"))
-    gallery = dict(np.load(tmp_path / "pretrained.npz"))
-    near = np.eye(512)[0]
-    gallery["embeddings"] = np.stack([near, 0.9 * near + 0.1 * np.eye(512)[1], np.eye(512)[2], np.eye(512)[3]])
-    np.savez(tmp_path / "pretrained.npz", **gallery)
-    shown = []
-    monkeypatch.setattr(app, "show_photo", lambda path, aligned_dir, originals: (
-        shown.append(path) or np.zeros((300, 200, 3), np.uint8), None))
-    match = app.make_match(gallery_dir=tmp_path, aligned_dir=tmp_path)
-    assert match.names == ["Ann_A", "Bob_B"]
-    assert match.portrait("Ann_A").shape == (184, 184, 3) and shown == ["images/p0.jpg"]
-    match.portrait("Ann_A")
-    assert shown == ["images/p0.jpg"]  # made once per person
-
-
-def test_portrait_crop_is_square_around_the_face():
-    image = np.zeros((300, 400, 3), np.uint8)
-    image[80:120, 280:320] = 255  # the face
-    landmarks = np.array([[290.0, 95], [310, 95], [300, 105], [292, 112], [308, 112]])  # eye distance 20
-    crop = app.portrait_crop(image, landmarks, size=84)
-    assert crop.shape == (84, 84, 3)
-    assert crop[30:54, 30:54].mean() == 255 and crop[:8].mean() == 0  # the face in the middle, 84 px = 84 px
-    # near the edge the square moves into the photo; without face points the middle square
-    edge = np.array([[5.0, 5], [25, 5], [15, 15], [7, 22], [23, 22]])
-    assert app.portrait_crop(image, edge, size=50).shape == (50, 50, 3)
-    middle = np.zeros((100, 200, 3), np.uint8)
-    middle[:, 50:150] = 255
-    assert app.portrait_crop(middle, None, size=100).mean() == 255
+def test_header_title_is_small_so_the_question_is_the_only_big_heading():
+    assert re.search(r"\.brand \{ font-size: 22px;", app.CSS)
 
 
 # --- language switch (#128) ---
@@ -941,10 +913,11 @@ def test_every_text_exists_in_both_languages():
             assert german[key] and re.findall(r"{\w*}", german[key]) == re.findall(r"{\w*}", english[key]), key
             assert ("&nbsp;" in german[key]) == ("&nbsp;" in english[key]), key
     # the German texts from the issue, in simple German
-    for key, text in {"title": "Wer ist das?", "start_label": "KI-Gesichts-Demo",
+    for key, text in {"title": "Wer ist das?",
                       "start_heading": "Welchem Promi siehst du ähnlich?", "take_photo": "Foto machen",
                       "upload": "oder Foto hochladen", "face_guide": "Gesicht hierhin",
-                      "faces_heading": "Bist du einer von ihnen?", "you": "Du", "twin": "Dein Zwilling",
+                      "step_1": "Foto machen", "step_2": "Promi-Zwilling sehen und auswählen",
+                      "step_3": "Selfie mit deinem Promi machen", "you": "Du", "twin": "Dein Zwilling",
                       "result_lead": "Du siehst am meisten aus wie",
                       "also": "Sieht auch aus wie · antippen zum Tauschen", "twin_source": "unter {n} bekannten Promis",
                       "kicker": "Ähnlich", "try_again": "Nochmal", "to_ours": "Was sagt unser eigenes Modell?",
@@ -1000,7 +973,7 @@ def test_switching_changes_all_texts_and_keeps_the_result_and_the_model():
     assert "Which celebrity do you look like?" in out[by_id(demo, "start-text")]
     assert out[by_id(demo, "take-photo")] == "Take a photo" and out[by_id(demo, "upload")]["label"] == "or upload a photo"
     assert by_id(demo, "camera") not in out  # an update would draw the webcam again and stop it
-    assert "Could you be one of them?" in out[by_id(demo, "faces-heading")]
+    assert out[by_id(demo, "guide")] == app.guide_html("en")
     assert out[by_id(demo, "try-again")] == "Try again"
     assert out[by_id(demo, "model")] == "Show the ready-made model"  # for the model on screen (ours)
     assert out[points] == {"__type__": "update", "label": "Show face points"}  # the label, not the value
@@ -1057,14 +1030,14 @@ def test_try_again_keeps_the_language():
         assert event.inputs[-1] is language and language not in event.outputs, name
 
 
-def test_notes_and_the_photo_row_in_both_languages():
+def test_notes_and_the_steps_in_both_languages():
     demo = app.build_demo(fake_matchers(), you_photo=fake_you)
     out = list(event_named(demo, "take_photo").fn("", "de"))[-1]
     assert "Die Kamera ist nicht bereit." in out[by_id(demo, "start-note")]
     first = list(event_named(demo, "uploaded").fn("photo.jpg", "de"))[0]
     assert "Suche deinen Zwilling …" in first[by_id(demo, "start-note")]
     assert app.note_for("", "de") == "" and app.note_for("no_face", "en") == app.note_html(app.TEXT["en"]["no_face"])
-    assert app.faces_heading_html("de") == '<h2 class="faces-heading" id="faces-title">Bist du einer von ihnen?</h2>'
+    assert "Promi-Zwilling sehen und auswählen" in app.guide_html("de")
     assert app.relabel_you("", "en") == ""
 
 
