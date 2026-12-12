@@ -1,9 +1,19 @@
 {
-  "you": "docs\\poster\\figures\\me.jpg",
-  "celebrity": "docs\\poster\\figures\\shakira_wikimedia.jpg",
+  "you": "docs\\poster\\figures\\example_face.jpg",
+  "celebrity_photo": "docs\\poster\\figures\\millie_bobby_brown_wikimedia.jpg",
   "model": "pretrained",
-  "cosine": 0.2573,
-  "percent": 27,
+  "gallery": "data\\gallery\\celeb",
+  "people": 119,
+  "twin": {
+    "name": "Millie Bobby Brown",
+    "cosine": 0.4499,
+    "percent": 50
+  },
+  "second": {
+    "name": "Elon Musk",
+    "cosine": 0.4347,
+    "percent": 48
+  },
   "scale": {
     "stranger_median": 0.026848049834370613,
     "same_median": 0.7669464349746704,
