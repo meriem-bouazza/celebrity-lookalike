@@ -61,7 +61,7 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <img src="./figures/pipeline.png" alt="Pipeline an einem eigenen Foto: MTCNN findet Gesichtsbox und 5 Punkte, ausgerichtetes Gesicht 112 × 112 px, ResNet-18, 512 Zahlen, ähnlichster Promi" style="width: 100%; height: auto; display: block">
 <p class="cap">Abbildung 1: MTCNN findet Gesicht und 5 Gesichtspunkte, richtet das Gesicht gerade aus und schneidet es auf 112 × 112 px zu [5].</p>
 <ol style="margin: 0; padding-left: 38px; display: flex; flex-direction: column; gap: 8px">
-<li><b>Ausrichtung:</b> MTCNN, 112 × 112 px [5].</li>
+<li><b>Ausrichtung:</b> Gesicht so drehen und skalieren, dass die Augen immer an derselben Stelle liegen.</li>
 <li><b>Embedding:</b> ResNet-18 (ImageNet [6]), auf Gesichter feinjustiert.</li>
 <li><b>Suche:</b> Kosinus zu allen Fotos, die ähnlichste Person gewinnt.</li>
 </ol>
@@ -79,6 +79,7 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <li>CelebA [2], <b>getrennt nach Personen</b>: Die 1.000 Testpersonen (9.964 Fotos) kommen im Training nie vor.</li>
 <li>N = 2, 5, 10, 20 Trainingsfotos pro Person, je <b>3 Seeds</b>. Nur der Loss ändert sich.</li>
 <li>Maß: <b>Top-1</b> und Top-5 beim Wiederfinden einer Person.</li>
+<li><b>Hypothese:</b> ArcFace liefert vor allem bei wenigen Fotos bessere Embeddings.</li>
 </ul>
 <div style="border-radius: 12px; background: #f3f6ef; border: 2px solid #98a77a; padding: 16px 20px; text-align: center; font-size: 30px">ArcFace [1]: <i>s</i> · cos(<i>θ<sub>y</sub></i> + <i>m</i>) statt cos(<i>θ<sub>y</sub></i>),  <i>s</i> = 64,  <i>m</i> = 0,5</div>
 <img src="./figures/arcface_margin.png" alt="Skizze: links Cross-Entropy mit Grenze in der Mitte zwischen W1 und W2, rechts ArcFace mit Winkelabstand m an der Grenze, die Punkte liegen enger um ihren Mittelpunkt" style="width: 85%; height: auto; display: block; margin: 0 auto">
@@ -101,7 +102,6 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 </div>
 <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; text-align: center; font-size: 26px; font-weight: 600"><span>N = 2</span><span>N = 5</span><span>N = 10</span><span>N = 20</span></div>
 <p class="cap">Abbildung 4: Top-1 (%) auf 1.000 neuen Testpersonen, Mittel ± Standardabweichung (3 Seeds). Top-5 bei N&nbsp;=&nbsp;20: 80,2 / 79,8 / 81,4&nbsp;%. ImageNet ohne Training: 12,2&nbsp;%.</p>
-<p style="margin: 0"><b>Hypothese:</b> ArcFace liefert vor allem bei wenigen Fotos bessere Embeddings.</p>
 <ul>
 <li><b>Hypothese nicht bestätigt:</b> Mit gleichen Einstellungen sind die Unterschiede klein (unter 2 Prozentpunkte) und meist innerhalb der Streuung der Seeds.</li>
 <li>Mit eigenen Einstellungen ist ArcFace bei 2 bis 10 Fotos schlechter, nur bei <b>20 Fotos besser</b>.</li>
@@ -135,7 +135,7 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <ul>
 <li><b>Vermutung</b> (ArcFace, beide Varianten): <i>s</i>&nbsp;=&nbsp;64 und <i>m</i>&nbsp;=&nbsp;0,5 stammen aus Arbeiten mit vielen Fotos pro Person [1]; bei 2–5 Fotos ist die Margin vielleicht zu streng.</li>
 <li><b>Männer vs. Frauen</b> (Cross-Entropy, N&nbsp;=&nbsp;20): Männer werden öfter wiedergefunden, Top-1 71,5&nbsp;% vs. 59,0&nbsp;%.</li>
-<li><b>Hubness</b> (unser Modell: ArcFace, N&nbsp;=&nbsp;20): Jeder Promi ist mal Zwilling, der häufigste bei 4,6&nbsp;% der Besucher statt fair 0,8&nbsp;%, Gini 0,47 (Zufall: 0,10).</li>
+<li><b>Hubness</b> (unser Modell: ArcFace, N&nbsp;=&nbsp;20): Jeder Promi ist mal Zwilling, der häufigste bei 4,6&nbsp;% von 4.066 Test-Gesichtern (LFW) statt fair 0,8&nbsp;%, Gini 0,47 (Zufall: 0,10).</li>
 <li><b>Grenzen:</b> 3 Seeds, Cross-Entropy nicht getunt, kleine Galerie.</li>
 </ul>
 </div>
