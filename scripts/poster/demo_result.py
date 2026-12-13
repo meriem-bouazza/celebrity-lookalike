@@ -4,8 +4,8 @@ Finds the twin of an example photo the same way the demo does (app/app.py): MTCN
 face, the ready-made model makes the embedding, each gallery person is scored by their best photo (cosine), and
 the % uses the demo's look-alike scale (data/gallery/big/pretrained_scale.json). The gallery is the demo's
 celebrity gallery (data/gallery/celeb, 119 celebrities). Then it draws the result like the demo's result screen:
-the example photo with the face box and the 5 face points (with lines, as in the demo), the % circle, and a
-freely licensed photo of the twin with the name. The gallery photo itself is not shown (license), and the
+the example photo (as it is, without face box or points), the % circle, and a freely licensed photo of the
+twin with the name. The gallery photo itself is not shown (license), and the
 freely licensed photo does not change the %: it is only the picture. The script stops if the twin is not --name.
 The photo credits are not in the picture: the poster cites them as references.
 
@@ -31,7 +31,6 @@ from whoisit.data.align import load_image  # noqa: E402
 from whoisit.gallery import top_people  # noqa: E402
 from whoisit.score_distribution import load_scale, look_alike  # noqa: E402
 
-from pipeline_figure import face_box  # noqa: E402  the MTCNN box, as in pipeline.png
 from style import DPI, PLUM, SAGE, TEXT, WHITE, load_fonts  # noqa: E402
 
 FIGURES = Path("docs/poster/figures")
@@ -39,10 +38,13 @@ LINE = "#e6dce1"  # border of your photo on the result screen
 MUTED = "#6e5563"  # small text on the result screen
 WIDTH, HEIGHT = 1860, 650  # px
 PHOTO_W, PHOTO_H = 740, 540  # each photo box, px
+# crop height in eye distances: the example photo as before; the celebrity photo tighter, so the banner and
+# the writing below her face (stage of the convention) are not in the picture
+# and where the face sits (share of the crop above the face center)
+YOU_EYES, CELEBRITY_EYES = 6.0, 3.2
+YOU_ABOVE, CELEBRITY_ABOVE = 0.45, 0.55
 TOP = 12  # px above the photos
 SIDE = 6  # px left and right, so the borders are not cut off
-# the 5 points: eyes, nose, mouth corners, and the lines between them, as app.draw_points draws them
-POINT_LINES = [(0, 1), (0, 2), (1, 2), (2, 3), (2, 4), (3, 4)]
 
 
 def face(image: np.ndarray, device: str) -> tuple[np.ndarray, np.ndarray]:
@@ -67,16 +69,18 @@ def twin(you: np.ndarray, device: str, gallery_dir: Path, scale_dir: Path) -> di
             "twin": places[0], "second": places[1], "scale": scale}
 
 
-def crop(image: np.ndarray, points: np.ndarray, aspect: float) -> tuple[np.ndarray, int, int]:
-    """A crop with the photo box's aspect (width / height) around the face, about 6 eye distances high,
-    so both faces have about the same size. Returns the crop and its left / top offset in the photo."""
+def crop(image: np.ndarray, points: np.ndarray, aspect: float, eyes: float,
+         above: float = 0.45) -> tuple[np.ndarray, int, int]:
+    """A crop with the photo box's aspect (width / height) around the face, ``eyes`` eye distances high,
+    with the share ``above`` of it above the face center.
+    Returns the crop and its left / top offset in the photo."""
     height, width = image.shape[:2]
     eye = float(np.linalg.norm(points[1] - points[0]))
-    h = min(6.0 * eye, height, width / aspect)
+    h = min(eyes * eye, height, width / aspect)
     w = h * aspect
     x, y = points.mean(axis=0)
     left = int(round(min(max(x - w / 2, 0), width - w)))
-    top = int(round(min(max(y - h * 0.45, 0), height - h)))  # the face a bit above the middle
+    top = int(round(min(max(y - h * above, 0), height - h)))
     return image[top:top + int(h), left:left + int(w)], left, top
 
 
@@ -88,23 +92,12 @@ def draw(you: np.ndarray, celebrity: np.ndarray, name: str, percent: int, out: P
     canvas.set_ylim(HEIGHT, 0)  # y goes down, like on the screen
     canvas.axis("off")
     aspect = PHOTO_W / PHOTO_H
-    boxes = [(SIDE, you, LINE), (WIDTH - SIDE - PHOTO_W, celebrity, SAGE)]
-    for n, (left, image, border) in enumerate(boxes):
-        points = face(image, device)[1]
-        picture, x0, y0 = crop(image, points, aspect)
+    boxes = [(SIDE, you, LINE, YOU_EYES, YOU_ABOVE),
+             (WIDTH - SIDE - PHOTO_W, celebrity, SAGE, CELEBRITY_EYES, CELEBRITY_ABOVE)]
+    for left, image, border, eyes, above in boxes:
+        picture, _, _ = crop(image, face(image, device)[1], aspect, eyes, above)
         canvas.imshow(picture, extent=(left, left + PHOTO_W, TOP + PHOTO_H, TOP), zorder=1)
         canvas.add_patch(Rectangle((left, TOP), PHOTO_W, PHOTO_H, fill=False, edgecolor=border, lw=2.4, zorder=2))
-        if n == 0:  # your photo: the face box (as in pipeline.png) and the 5 points with lines (as in the demo)
-            scale = PHOTO_W / picture.shape[1]
-            box = face_box(image, points, device)
-            bx, by = left + (box[[0, 2]] - x0) * scale, TOP + (box[[1, 3]] - y0) * scale
-            canvas.add_patch(Rectangle((bx[0], by[0]), bx[1] - bx[0], by[1] - by[0], fill=False, edgecolor=SAGE,
-                                       lw=2.4, zorder=3))
-            px, py = left + (points[:, 0] - x0) * scale, TOP + (points[:, 1] - y0) * scale
-            for a, b in POINT_LINES:
-                canvas.plot([px[a], px[b]], [py[a], py[b]], color=app.YOU_COLOR, lw=1.2, zorder=4,
-                            solid_capstyle="round")
-            canvas.scatter(px, py, s=22, color=app.YOU_COLOR, edgecolors=WHITE, linewidths=1.0, zorder=5)
     # the % circle in its own column between the photos, like on the result screen
     cx, cy, r = WIDTH / 2, TOP + PHOTO_H / 2, 155
     canvas.add_patch(Circle((cx, cy), r, facecolor=WHITE, edgecolor=SAGE, lw=3.6, zorder=3))
