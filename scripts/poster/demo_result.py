@@ -1,10 +1,13 @@
-"""Poster figure: a demo result without a dataset photo.
+"""Poster figure: a demo result without a gallery photo.
 
-Compares your photo with a freely licensed celebrity photo the same way the demo does (app/app.py): MTCNN finds
-and aligns the largest face, the ready-made model makes the embeddings, the score is their cosine, and the %
-uses the same look-alike scale as the demo (data/gallery/big/pretrained_scale.json). Then it draws the result
-like the demo's result screen: your photo, the % circle, and the celebrity photo with the name.
-The photo credit is not in the picture: the poster cites it as a reference.
+Finds the twin of an example photo the same way the demo does (app/app.py): MTCNN finds and aligns the largest
+face, the ready-made model makes the embedding, each gallery person is scored by their best photo (cosine), and
+the % uses the demo's look-alike scale (data/gallery/big/pretrained_scale.json). The gallery is the demo's
+celebrity gallery (data/gallery/celeb, 119 celebrities). Then it draws the result like the demo's result screen:
+the example photo (as it is, without face box or points), the % circle, and a freely licensed photo of the
+twin with the name. The gallery photo itself is not shown (license), and the
+freely licensed photo does not change the %: it is only the picture. The script stops if the twin is not --name.
+The photo credits are not in the picture: the poster cites them as references.
 
 Usage:
     python scripts/poster/demo_result.py --font-dir <folder with Inter and Space Grotesk .ttf files>
@@ -23,8 +26,9 @@ import numpy as np  # noqa: E402
 from matplotlib.patches import Circle, Rectangle  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "app"))
-import app  # noqa: E402  the demo itself, so the % is computed the same way
+import app  # noqa: E402  the demo itself, so the twin and the % are computed the same way
 from whoisit.data.align import load_image  # noqa: E402
+from whoisit.gallery import top_people  # noqa: E402
 from whoisit.score_distribution import load_scale, look_alike  # noqa: E402
 
 from style import DPI, PLUM, SAGE, TEXT, WHITE, load_fonts  # noqa: E402
@@ -34,6 +38,11 @@ LINE = "#e6dce1"  # border of your photo on the result screen
 MUTED = "#6e5563"  # small text on the result screen
 WIDTH, HEIGHT = 1860, 650  # px
 PHOTO_W, PHOTO_H = 740, 540  # each photo box, px
+# crop height in eye distances: the example photo as before; the celebrity photo tighter, so the banner and
+# the writing below her face (stage of the convention) are not in the picture
+# and where the face sits (share of the crop above the face center)
+YOU_EYES, CELEBRITY_EYES = 6.0, 3.2
+YOU_ABOVE, CELEBRITY_ABOVE = 0.45, 0.55
 TOP = 12  # px above the photos
 SIDE = 6  # px left and right, so the borders are not cut off
 
@@ -46,29 +55,33 @@ def face(image: np.ndarray, device: str) -> tuple[np.ndarray, np.ndarray]:
     return found
 
 
-def similarity(you: np.ndarray, celebrity: np.ndarray, device: str, scale_dir: Path) -> dict:
-    """The cosine of the two embeddings of the ready-made model and the demo's % for it."""
+def twin(you: np.ndarray, device: str, gallery_dir: Path, scale_dir: Path) -> dict:
+    """Places 1 and 2 of the demo's gallery for your photo: name, cosine of the best photo and the demo's %."""
     load, embed = app.MODELS["pretrained"]
-    model = load(device)
-    embeddings = embed(model, np.stack([face(you, device)[0], face(celebrity, device)[0]]), device)
-    score = float(embeddings[0] @ embeddings[1])  # both have norm 1, so this is the cosine
+    query = embed(load(device), face(you, device)[0][None], device)[0]
+    gallery = np.load(gallery_dir / "pretrained.npz")
     scale = load_scale(scale_dir, "pretrained")
     if scale is None:
         raise SystemExit(f"No look-alike scale in {scale_dir}.")
-    return {"model": "pretrained", "cosine": round(score, 4), "percent": look_alike(score, scale), "scale": scale}
+    places = [{"name": str(name).replace("_", " "), "cosine": round(score, 4), "percent": look_alike(score, scale)}
+              for name, score, _ in top_people(query, gallery["embeddings"], gallery["identities"], 2)]
+    return {"model": "pretrained", "gallery": str(gallery_dir), "people": len(set(gallery["identities"].tolist())),
+            "twin": places[0], "second": places[1], "scale": scale}
 
 
-def crop(image: np.ndarray, points: np.ndarray, aspect: float) -> np.ndarray:
-    """A crop with the photo box's aspect (width / height) around the face, about 6 eye distances high,
-    so both faces have about the same size."""
+def crop(image: np.ndarray, points: np.ndarray, aspect: float, eyes: float,
+         above: float = 0.45) -> tuple[np.ndarray, int, int]:
+    """A crop with the photo box's aspect (width / height) around the face, ``eyes`` eye distances high,
+    with the share ``above`` of it above the face center.
+    Returns the crop and its left / top offset in the photo."""
     height, width = image.shape[:2]
     eye = float(np.linalg.norm(points[1] - points[0]))
-    h = min(6.0 * eye, height, width / aspect)
+    h = min(eyes * eye, height, width / aspect)
     w = h * aspect
     x, y = points.mean(axis=0)
     left = int(round(min(max(x - w / 2, 0), width - w)))
-    top = int(round(min(max(y - h * 0.45, 0), height - h)))  # the face a bit above the middle
-    return image[top:top + int(h), left:left + int(w)]
+    top = int(round(min(max(y - h * above, 0), height - h)))
+    return image[top:top + int(h), left:left + int(w)], left, top
 
 
 def draw(you: np.ndarray, celebrity: np.ndarray, name: str, percent: int, out: Path,
@@ -79,9 +92,10 @@ def draw(you: np.ndarray, celebrity: np.ndarray, name: str, percent: int, out: P
     canvas.set_ylim(HEIGHT, 0)  # y goes down, like on the screen
     canvas.axis("off")
     aspect = PHOTO_W / PHOTO_H
-    boxes = [(SIDE, you, LINE), (WIDTH - SIDE - PHOTO_W, celebrity, SAGE)]
-    for left, image, border in boxes:
-        picture = crop(image, face(image, device)[1], aspect)
+    boxes = [(SIDE, you, LINE, YOU_EYES, YOU_ABOVE),
+             (WIDTH - SIDE - PHOTO_W, celebrity, SAGE, CELEBRITY_EYES, CELEBRITY_ABOVE)]
+    for left, image, border, eyes, above in boxes:
+        picture, _, _ = crop(image, face(image, device)[1], aspect, eyes, above)
         canvas.imshow(picture, extent=(left, left + PHOTO_W, TOP + PHOTO_H, TOP), zorder=1)
         canvas.add_patch(Rectangle((left, TOP), PHOTO_W, PHOTO_H, fill=False, edgecolor=border, lw=2.4, zorder=2))
     # the % circle in its own column between the photos, like on the result screen
@@ -100,9 +114,11 @@ def draw(you: np.ndarray, celebrity: np.ndarray, name: str, percent: int, out: P
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--you", type=Path, default=FIGURES / "me.jpg")
-    parser.add_argument("--celebrity", type=Path, default=FIGURES / "shakira_wikimedia.jpg")
-    parser.add_argument("--name", default="Shakira")
+    parser.add_argument("--you", type=Path, default=FIGURES / "example_face.jpg")
+    parser.add_argument("--celebrity", type=Path, default=FIGURES / "millie_bobby_brown_wikimedia.jpg",
+                        help="a freely licensed photo of the twin, only for the picture")
+    parser.add_argument("--name", default="Millie Bobby Brown", help="the expected twin; the script stops if not")
+    parser.add_argument("--gallery-dir", type=Path, default=Path("data/gallery/celeb"), help="as --gallery-dir in the demo")
     parser.add_argument("--scale-dir", type=Path, default=Path("data/gallery/big"), help="as --big-gallery-dir in the demo")
     parser.add_argument("--font-dir", type=Path, default=None, help="folder with the Inter and Space Grotesk .ttf files")
     parser.add_argument("--device", default="cpu")
@@ -113,11 +129,15 @@ def main() -> None:
             raise SystemExit(f"{path} is missing.")
     text_font, numbers_font = load_fonts(args.font_dir)
     you, celebrity = load_image(args.you), load_image(args.celebrity)
-    result = similarity(you, celebrity, args.device, args.scale_dir)
-    draw(you, celebrity, args.name, result["percent"], args.out, text_font, numbers_font, args.device)
-    numbers = {"you": str(args.you), "celebrity": str(args.celebrity), **result}
+    result = twin(you, args.device, args.gallery_dir, args.scale_dir)
+    if result["twin"]["name"] != args.name:
+        raise SystemExit(f"The twin is {result['twin']['name']}, not {args.name}.")
+    draw(you, celebrity, args.name, result["twin"]["percent"], args.out, text_font, numbers_font, args.device)
+    numbers = {"you": str(args.you), "celebrity_photo": str(args.celebrity), **result}
     args.out.with_suffix(".json").write_text(json.dumps(numbers, indent=2) + "\n", encoding="utf-8")
-    print(f"cosine {result['cosine']}, {result['percent']} % (scale {args.scale_dir}); wrote {args.out}")
+    first, second = result["twin"], result["second"]
+    print(f"twin {first['name']} {first['percent']} % (cosine {first['cosine']}), "
+          f"2. {second['name']} {second['percent']} %; wrote {args.out}")
 
 
 if __name__ == "__main__":

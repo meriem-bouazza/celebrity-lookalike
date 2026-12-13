@@ -58,10 +58,10 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <section class="sec" style="flex: 1">
 <h2 class="sh">CV/ML-PIPELINE</h2>
 <div class="sb" style="flex: 1">
-<img src="./figures/pipeline.png" alt="Pipeline an einem eigenen Foto: MTCNN findet Gesichtsbox und 5 Punkte, ausgerichtetes Gesicht 112 × 112 px, ResNet-18, 512 Zahlen, ähnlichster Promi" style="width: 100%; height: auto; display: block">
-<p class="cap">Abbildung 1: MTCNN findet Gesicht und 5 Gesichtspunkte, richtet das Gesicht gerade aus und schneidet es auf 112 × 112 px zu [5].</p>
+<img src="./figures/pipeline.png" alt="Pipeline an einem Beispielfoto: Gesichtsbox von MTCNN, ausgerichtetes Gesicht 112 × 112 px mit 5 Punkten, ResNet-18, 512 Zahlen, ähnlichster Promi" style="width: 100%; height: auto; display: block">
+<p class="cap">Abbildung 1: Beispielfoto [9]. (a) MTCNN findet das Gesicht [5]. (b) Die 5 Gesichtspunkte richten es gerade aus, Zuschnitt auf 112 × 112 px.</p>
 <ol style="margin: 0; padding-left: 38px; display: flex; flex-direction: column; gap: 8px">
-<li><b>Ausrichtung:</b> MTCNN, 112 × 112 px [5].</li>
+<li><b>Ausrichtung:</b> Gesicht so drehen und skalieren, dass die Augen immer an derselben Stelle liegen.</li>
 <li><b>Embedding:</b> ResNet-18 (ImageNet [6]), auf Gesichter feinjustiert.</li>
 <li><b>Suche:</b> Kosinus zu allen Fotos, die ähnlichste Person gewinnt.</li>
 </ol>
@@ -79,6 +79,7 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <li>CelebA [2], <b>getrennt nach Personen</b>: Die 1.000 Testpersonen (9.964 Fotos) kommen im Training nie vor.</li>
 <li>N = 2, 5, 10, 20 Trainingsfotos pro Person, je <b>3 Seeds</b>. Nur der Loss ändert sich.</li>
 <li>Maß: <b>Top-1</b> und Top-5 beim Wiederfinden einer Person.</li>
+<li><b>Hypothese:</b> ArcFace liefert vor allem bei wenigen Fotos bessere Embeddings.</li>
 </ul>
 <div style="border-radius: 12px; background: #f3f6ef; border: 2px solid #98a77a; padding: 16px 20px; text-align: center; font-size: 30px">ArcFace [1]: <i>s</i> · cos(<i>θ<sub>y</sub></i> + <i>m</i>) statt cos(<i>θ<sub>y</sub></i>),  <i>s</i> = 64,  <i>m</i> = 0,5</div>
 <img src="./figures/arcface_margin.png" alt="Skizze: links Cross-Entropy mit Grenze in der Mitte zwischen W1 und W2, rechts ArcFace mit Winkelabstand m an der Grenze, die Punkte liegen enger um ihren Mittelpunkt" style="width: 85%; height: auto; display: block; margin: 0 auto">
@@ -101,7 +102,6 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 </div>
 <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; text-align: center; font-size: 26px; font-weight: 600"><span>N = 2</span><span>N = 5</span><span>N = 10</span><span>N = 20</span></div>
 <p class="cap">Abbildung 4: Top-1 (%) auf 1.000 neuen Testpersonen, Mittel ± Standardabweichung (3 Seeds). Top-5 bei N&nbsp;=&nbsp;20: 80,2 / 79,8 / 81,4&nbsp;%. ImageNet ohne Training: 12,2&nbsp;%.</p>
-<p style="margin: 0"><b>Hypothese:</b> ArcFace liefert vor allem bei wenigen Fotos bessere Embeddings.</p>
 <ul>
 <li><b>Hypothese nicht bestätigt:</b> Mit gleichen Einstellungen sind die Unterschiede klein (unter 2 Prozentpunkte) und meist innerhalb der Streuung der Seeds.</li>
 <li>Mit eigenen Einstellungen ist ArcFace bei 2 bis 10 Fotos schlechter, nur bei <b>20 Fotos besser</b>.</li>
@@ -114,8 +114,8 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <section class="sec" style="flex: 1">
 <h2 class="sh">WEBBASIERTER DEMONSTRATOR</h2>
 <div class="sb" style="flex: 1">
-<img src="./figures/demo_result.png" alt="Demo-Ergebnis: eigenes Webcam-Foto und ein frei lizenziertes Foto von Shakira, 27 % ähnlich" style="width: 78%; height: auto; display: block; margin: 0 auto">
-<p class="cap">Abbildung 5: Eigenes Webcam-Foto und frei lizenziertes Foto von Shakira [9]: 27&nbsp;%, also kein Zwilling. Die Demo zeigt ehrliche Werte.</p>
+<img src="./figures/demo_result.png" alt="Demo-Ergebnis: Beispielfoto, 50 % ähnlich, rechts ein frei lizenziertes Foto von Millie Bobby Brown" style="width: 82%; height: auto; display: block; margin: 0 auto">
+<p class="cap">Abbildung 5: Demo mit Beispielfoto [9], fertiges Modell [4]: Zwilling ist Millie Bobby Brown (50&nbsp;%), knapp vor Platz 2 (48&nbsp;%). Promi-Foto frei lizenziert [10].</p>
 <ul>
 <li>Vergleich mit <b>119 bekannten Promis</b> (Pins [7], LFW [3]).</li>
 <li><b>%-Skala:</b> 0 % = zwei Fremde, 100 % = dieselbe Person.</li>
@@ -125,7 +125,7 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <div style="border-radius: 12px; background: #f3f6ef; padding: 12px 20px"><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 50px; line-height: 1; color: #7a4a63">59,8 %</div><div style="font-size: 24px; color: #6e5563">Top-1 auf 589 Promi-Fotos<br>(unser Modell: ArcFace, N&nbsp;=&nbsp;20)</div></div>
 </div>
 <ul>
-<li><b>Umgesetzt:</b> 36 Trainingsläufe (3 Varianten × 4 N × 3 Seeds), Web-Demo mit Gradio, Tests.</li>
+<li><b>Umgesetzt:</b> 36 Trainingsläufe, Web-Demo (Gradio), Tests.</li>
 </ul>
 </div>
 </section>
@@ -134,21 +134,32 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <div class="sb">
 <ul>
 <li><b>Vermutung</b> (ArcFace, beide Varianten): <i>s</i>&nbsp;=&nbsp;64 und <i>m</i>&nbsp;=&nbsp;0,5 stammen aus Arbeiten mit vielen Fotos pro Person [1]; bei 2–5 Fotos ist die Margin vielleicht zu streng.</li>
-<li><b>Männer vs. Frauen</b> (Cross-Entropy, N&nbsp;=&nbsp;20): Männer werden öfter wiedergefunden, Top-1 71,5&nbsp;% vs. 59,0&nbsp;%.</li>
-<li><b>Hubness</b> (unser Modell: ArcFace, N&nbsp;=&nbsp;20): Jeder Promi ist mal Zwilling, der häufigste bei 4,6&nbsp;% der Besucher statt fair 0,8&nbsp;%, Gini 0,47 (Zufall: 0,10).</li>
+<li><b>Männer/Frauen</b> (Cross-Entropy, N&nbsp;=&nbsp;20): 71,5&nbsp;% vs. 59,0&nbsp;%.</li>
+<li><b>Hubness</b> (unser Modell: ArcFace, N&nbsp;=&nbsp;20): Jeder Promi ist mal Zwilling, der häufigste bei 4,6&nbsp;% von 4.066 Test-Gesichtern (LFW) statt fair 0,8&nbsp;%, Gini 0,47 (Zufall: 0,10).</li>
 <li><b>Grenzen:</b> 3 Seeds, Cross-Entropy nicht getunt, kleine Galerie.</li>
 </ul>
 </div>
 </section>
 <section class="sec">
 <h2 class="sh">LINKS / REFERENZEN</h2>
-<div class="sb" style="font-size: 21px; line-height: 1.32; gap: 4px">
-<p style="margin: 0">[1] J. Deng et al., ArcFace, CVPR 2019.  [2] Z. Liu et al., CelebA, ICCV 2015.</p>
-<p style="margin: 0">[3] G. B. Huang et al., LFW, UMass TR 07-49, 2007.</p>
-<p style="margin: 0">[4] Q. Cao et al., VGGFace2, FG 2018.  [5] K. Zhang et al., MTCNN, IEEE SPL 2016.</p>
-<p style="margin: 0">[6] K. He et al., ResNet, CVPR 2016.  [7] Pins Face Recognition, Kaggle.</p>
-<p style="margin: 0">[8] L. van der Maaten, G. Hinton, t-SNE, JMLR 2008.  Volle Angaben im Paper.</p>
-<p style="margin: 0">[9] R. Stuckert Filho/PR, „Shakira, 2011.jpg“, Wikimedia Commons, CC BY-SA 2.0.</p>
+<div class="sb" style="font-size: 21px; line-height: 1.45; gap: 6px">
+<div style="display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<p style="margin: 0">[1] Deng et al., ArcFace, CVPR 2019.</p>
+<p style="margin: 0">[2] Liu et al., CelebA, ICCV 2015.</p>
+<p style="margin: 0">[3] Huang et al., LFW, UMass TR 2007.</p>
+<p style="margin: 0">[4] Cao et al., VGGFace2, FG 2018.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<p style="margin: 0">[5] Zhang et al., MTCNN, IEEE SPL 2016.</p>
+<p style="margin: 0">[6] He et al., ResNet, CVPR 2016.</p>
+<p style="margin: 0">[7] Pins Face Recognition, Kaggle.</p>
+<p style="margin: 0">[8] van der Maaten, Hinton, t-SNE, JMLR 2008.</p>
+</div>
+</div>
+<p style="margin: 0">[9] Bea Phi, Wikimedia Commons, CC BY-SA 4.0.</p>
+<p style="margin: 0">[10] L. Koruwakankanamge, Wikimedia Commons, CC BY 4.0.</p>
+<p style="margin: 0">Volle Angaben und KI-Nutzung im Paper.</p>
 </div>
 </section>
 </div>
@@ -156,7 +167,6 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 </main>
 
 <footer style="display: flex; justify-content: space-between; align-items: center; border-top: 3px solid #98a77a; padding-top: 18px; font-size: 26px; color: #6e5563"><span>Meriem Bouazza und Melina Tsigka</span><span>Hochschule Düsseldorf</span><span>Advances in Intelligent Systems – WiSe 2026/27</span><span>Prof. Dr. Dennis Müller</span></footer>
-<p style="margin: -16px 0 0; font-size: 22px; color: #6e5563; text-align: center">Code, Poster-Layout und Texte entstanden mit Unterstützung von KI-Werkzeugen (Claude); Inhalte, Experimente und Entscheidungen stammen von uns.</p>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":3179,"height":2245}}'>

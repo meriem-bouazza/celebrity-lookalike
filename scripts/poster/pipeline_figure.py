@@ -1,9 +1,10 @@
 """Poster figure: the pipeline on your own photo.
 
 MTCNN runs with the demo's code and settings (app.detected: largest face, probability at least 0.9, aligned
-to 112 x 112 px). The picture shows (a) the photo with the face box and the 5 face points, (b) the aligned
-face as it goes into the network, then boxes for ResNet-18, the 512 numbers and the most similar celebrity
-(text only, no celebrity photo).
+to 112 x 112 px). The picture shows (a) the photo with MTCNN's face box, (b) the aligned face as it goes into
+the network, with the 5 face points where the alignment puts them (the same transform as the face, drawn with
+lines like app.draw_points), then boxes for ResNet-18, the 512 numbers and the most similar celebrity (text
+only, no celebrity photo).
 
 Usage:
     python scripts/poster/pipeline_figure.py --font-dir <folder with Inter and Space Grotesk .ttf files>
@@ -36,7 +37,9 @@ PHOTO_W = 624  # px, photo (a) shown with aspect 1.2
 FACE = 420  # px, aligned face (b)
 ARROW = 100  # px between two items
 BOXES = [("ResNet-18", 400), ("512 Zahlen", 400), ("ähnlichster\nPromi", 420)]
-LABELS = ["(a) Box + 5 Punkte", "(b) 112 × 112 px", "(c) Netz", "(d) Embedding", "(e) Suche"]
+LABELS = ["(a) Gesicht finden", "(b) ausgerichtet", "(c) Netz", "(d) Embedding", "(e) Suche"]
+# the 5 points: eyes, nose, mouth corners, and the lines between them, as app.draw_points draws them
+POINT_LINES = [(0, 1), (0, 2), (1, 2), (2, 3), (2, 4), (3, 4)]
 
 
 def face_box(image: np.ndarray, points: np.ndarray, device: str) -> np.ndarray:
@@ -49,13 +52,15 @@ def face_box(image: np.ndarray, points: np.ndarray, device: str) -> np.ndarray:
 
 
 def crop_around(image: np.ndarray, box: np.ndarray, aspect: float) -> tuple[np.ndarray, float, float]:
-    """The full-height crop with the given aspect (width / height), centered on the face box.
-    Returns the crop and its left / top offset in the photo."""
+    """The largest crop with the given aspect (width / height), centered on the face box (a landscape photo
+    keeps its full height, a portrait photo its full width). Returns the crop and its left / top offset."""
     height, width = image.shape[:2]
     w = min(width, height * aspect)
-    x = (box[0] + box[2]) / 2
-    left = min(max(x - w / 2, 0), width - w)
-    return image[:, int(left):int(left + w)], int(left), 0
+    h = w / aspect
+    x, y = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    left = int(min(max(x - w / 2, 0), width - w))
+    top = int(min(max(y - h / 2, 0), height - h))
+    return image[top:top + int(h), left:left + int(w)], left, top
 
 
 def arrow(ax, x0: float, x1: float, y: float) -> None:
@@ -65,7 +70,7 @@ def arrow(ax, x0: float, x1: float, y: float) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--photo", type=Path, default=FIGURES / "me.jpg")
+    parser.add_argument("--photo", type=Path, default=FIGURES / "example_face.jpg")
     parser.add_argument("--font-dir", type=Path, default=None, help="folder with the Inter and Space Grotesk .ttf files")
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--out", type=Path, default=FIGURES / "pipeline.png")
@@ -89,21 +94,26 @@ def main() -> None:
     middle = TOP + ROW / 2
     centers = []
 
-    # (a) the photo with the face box and the 5 points
+    # (a) the photo with the face box
     x = (WIDTH - PHOTO_W - FACE - sum(w for _, w in BOXES) - 4 * ARROW) / 2
     ax.imshow(photo, extent=(x, x + PHOTO_W, TOP + ROW, TOP), zorder=1)
     bx = x + (box[[0, 2]] - left) * scale
     by = TOP + (box[[1, 3]] - top) * scale
     ax.add_patch(Rectangle((bx[0], by[0]), bx[1] - bx[0], by[1] - by[0], fill=False, edgecolor=SAGE, lw=3, zorder=2))
-    ax.scatter(x + (points[:, 0] - left) * scale, TOP + (points[:, 1] - top) * scale, s=16, color=SAGE,
-               edgecolors=WHITE, linewidths=0.6, zorder=3)
     centers.append(x + PHOTO_W / 2)
     x += PHOTO_W
     arrow(ax, x, x + ARROW, middle)
     x += ARROW
 
-    # (b) the aligned face, 112 x 112 px, shown with its pixels
+    # (b) the aligned face, 112 x 112 px, shown with its pixels, and the 5 points moved by the same transform
     ax.imshow(aligned, extent=(x, x + FACE, middle + FACE / 2, middle - FACE / 2), interpolation="nearest", zorder=1)
+    matrix = align.similarity_transform(points)
+    moved = points @ matrix[:, :2].T + matrix[:, 2]  # in the 112 x 112 px face
+    px = x + moved[:, 0] * FACE / align.OUTPUT_SIZE
+    py = middle - FACE / 2 + moved[:, 1] * FACE / align.OUTPUT_SIZE
+    for a, b in POINT_LINES:
+        ax.plot([px[a], px[b]], [py[a], py[b]], color=app.YOU_COLOR, lw=1.2, solid_capstyle="round", zorder=2)
+    ax.scatter(px, py, s=22, color=app.YOU_COLOR, edgecolors=WHITE, linewidths=1.0, zorder=3)
     centers.append(x + FACE / 2)
     x += FACE
 
@@ -120,7 +130,8 @@ def main() -> None:
         x += w
 
     for cx, label in zip(centers, LABELS):
-        ax.text(cx, TOP + ROW + 22, label, ha="center", va="top", fontsize=15, color=TEXT, fontfamily=text_font)
+        ax.text(cx, TOP + ROW + 22, label, ha="center", va="top", fontsize=15, color=TEXT, fontfamily=text_font,
+                linespacing=1.15)
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.out, dpi=DPI, facecolor=WHITE)
