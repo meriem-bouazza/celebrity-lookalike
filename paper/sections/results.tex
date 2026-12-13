@@ -9,7 +9,7 @@
 
 Table~\ref{tab:lookalike-test} and Figure~\ref{fig:lookalike-test} show Top-1 on the 1{,}000 test people.
 Without training on faces, the ImageNet network reaches 12.2\,\% Top-1 and 22.6\,\% Top-5.
-All trained models are better, and all of them improve strongly with more photos per person: from 15 to 17\,\% with $N = 2$ to 64 to 67\,\% with $N = 20$.
+All trained models are better and improve strongly with more photos per person: from 15 to 17\,\% with $N = 2$ to 64 to 67\,\% with $N = 20$.
 
 \begin{table}[t]
   \centering
@@ -37,8 +37,8 @@ All trained models are better, and all of them improve strongly with more photos
 ArcFace minus cross-entropy is $+0.5$, $-1.7$, $+0.6$ and $+0.6$ points in Top-1 for $N = 2, 5, 10, 20$.
 Most of these differences are smaller than the spread over the seeds.
 Only with $N = 2$ are all ArcFace seeds above all cross-entropy seeds, and only by about half a point.
-In Top-5 the differences are $+0.1$, $-4.0$, $-1.6$ and $-0.4$ points; the only difference larger than the spread is $N = 5$, where cross-entropy is better.
-So our hypothesis is not supported: ArcFace is not clearly better with few photos, and the gap does not shrink with more photos.
+In Top-5 the differences are $+0.1$, $-4.0$, $-1.6$ and $-0.4$ points; only for $N = 5$ and $10$ do the seed ranges not overlap, and there cross-entropy is better.
+Our hypothesis is not supported: ArcFace is not clearly better with few photos, and the gap does not shrink with more photos.
 
 \paragraph{Validation curves.}
 Figure~\ref{fig:lookalike-curves} shows why the same settings may not suit ArcFace.
@@ -57,7 +57,6 @@ With $N = 2$ both curves are flat after about epoch 10.
 With 10 instead of 20 epochs, ArcFace is worse than cross-entropy with few photos ($-1.4$, $-4.6$ and $-2.1$ points for $N = 2, 5, 10$) and better with many ($+3.0$ points for $N = 20$, 66.8\,\% against 63.8\,\%).
 For every $N$ the seed ranges of the two do not overlap.
 Top-5 shows the same pattern (81.4\,\% against 80.2\,\% for $N = 20$).
-This is the opposite of our hypothesis: ArcFace helped with many photos per person, not with few.
 Cross-entropy was not tuned, so this comparison favors ArcFace slightly.
 
 \paragraph{Errors by face attribute.}
@@ -65,3 +64,6 @@ Using five CelebA attributes, we compared Top-1 of test photos with and without 
 Blurry photos are the hardest for every $N$ ($-7.5$ points with $N = 2$ and $-23.6$ with $N = 20$, cross-entropy).
 Photos of men are found 6 to 16 points more often than photos of women.
 ArcFace shows the same pattern.
+
+\paragraph{Demo check.}
+On 589 photos of the 119 celebrities that are not in the gallery, the ready-made model finds the right person in 97.1\,\% of cases, our model (ArcFace, $N = 20$) in 59.8\,\% (Top-1).

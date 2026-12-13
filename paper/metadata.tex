@@ -7,7 +7,14 @@
 \PaperTitle{ArcFace or Cross-Entropy with Few Photos per Person?}
 \PaperInstitution{Data Science, AI und Intelligente Systeme, Hochschule D\"usseldorf}
 \PaperEmail{}
-\PaperAbstract{Face search in photo archives or look-alike apps often has only a few photos of each person. We ask whether ArcFace, a loss with an angular margin, gives better face embeddings than plain cross-entropy when each training person has only 2, 5, 10 or 20 photos. We fine-tune a ResNet-18 on aligned CelebA faces with both losses, with the same settings and three seeds each, and measure Top-1 retrieval on 1{,}000 unseen people. With the same settings most differences are smaller than the spread over the seeds, so our hypothesis is not supported. With its own settings ArcFace is worse with 2 to 10 photos and better with 20 (66.8\,\% against 63.8\,\% Top-1). Cross-entropy was not tuned in the same way, and we used only one dataset.}
+\PaperAbstract{%
+Look-alike apps and photo archives often have only a few photos of each person.
+We compare two ways to train face embeddings: plain cross-entropy and ArcFace, which adds an angular margin.
+We fine-tune a ResNet-18 on CelebA faces with 2, 5, 10 or 20 photos per person, three seeds each, and test on 1{,}000 new people.
+With the same settings, most differences are within the seed spread.
+With its own settings, ArcFace is worse up to 10 photos and better only with 20 (Top-1 66.8\,\% against 63.8\,\%).
+Limits: three seeds, one dataset, and cross-entropy was not tuned.%
+}
 \PaperKeywords{face recognition, face embeddings, ArcFace, few photos per person, retrieval}
 
 \ProjectRepository{https://github.com/meriem-bouazza/celebrity-lookalike}
@@ -17,10 +24,10 @@
 \AddAuthor
   {Meriem Bouazza}
   {B.Sc. Data Science, AI und Intelligente Systeme}
-  {Meriem Bouazza is a student at Hochschule D\"usseldorf. In this project, Meriem Bouazza implemented the training pipeline and the ArcFace loss, ran the cross-entropy experiments, chose the ArcFace setting on the validation people, and computed the final test numbers and the error analysis by face attributes. Meriem Bouazza also built the local look-alike demo for the KI-Con, with the celebrity gallery, the look-alike scale and a German and English interface.}
+  {Meriem Bouazza is a student at Hochschule D\"usseldorf. In this project, she implemented the training pipeline and the ArcFace loss, ran the cross-entropy experiments, chose the ArcFace setting on the validation people, and computed the final test numbers and error analysis by face attributes. She also built the local look-alike demo for the KI-Con, with the celebrity gallery, the look-alike scale and a German and English interface. Her academic interests are machine learning, computer vision and digital health.}
   {}
-  {}
-  {}
+  {https://github.com/meriem-bouazza}
+  {https://www.linkedin.com/in/meriem-bouazza-1201b92b2}
   {}
 \AddAuthor
   {Melina Tsigka}

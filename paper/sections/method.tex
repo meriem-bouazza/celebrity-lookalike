@@ -5,7 +5,7 @@
 \label{sec:lookalike-method}
 
 \paragraph{Data and split by person.}
-We train and test on CelebA~\cite{liu2015celeba}.
+We train and test on CelebA~\autocite{liu2015celeba}.
 We only use people with at least 20 photos (6{,}348 of 10{,}177) and split them once, with seed 42, into 2{,}000 training, 500 validation and 1{,}000 test people.
 Nobody is in two groups, so the test people are never seen in training.
 For each training person we draw the training photos once.
@@ -14,20 +14,19 @@ After alignment, 1{,}983 training people still have 20 photos; we use these same
 Each validation and test person has up to 10 photos (4{,}988 validation and 9{,}964 test photos).
 
 \paragraph{Alignment.}
-All photos are aligned with MTCNN~\cite{zhang2016mtcnn} (minimum confidence 0.9): it finds the face and five points (eyes, nose, mouth corners), and we warp the face onto a fixed template of $112 \times 112$ pixels.
-We do this also for CelebA, although its photos are already cropped, because the crops show hair and background, while the demo uses MTCNN on webcam photos.
-Training, test and demo photos then look the same.
+All photos are aligned with MTCNN~\autocite{zhang2016mtcnn} (minimum confidence 0.9): it finds the face and five points (eyes, nose, mouth corners), and we warp the face onto a fixed template of $112 \times 112$ pixels.
+CelebA photos are already cropped, but with hair and background; we align them anyway, so that training, test and webcam photos look the same.
 MTCNN found a face in 99.7\,\% of the 61{,}990 CelebA photos we use; photos without a face are left out.
 
 \paragraph{Network.}
-We use a ResNet-18~\cite{he2016resnet} with ImageNet weights.
+We use a ResNet-18~\autocite{he2016resnet} with ImageNet weights.
 Its last layer is replaced by a linear layer with batch normalization that outputs the 512 numbers of the embedding.
 For training, a head on top of the embedding gives one score per training person.
 After training the head is dropped, and faces are compared with the cosine similarity of their embeddings.
 
 \paragraph{The two losses.}
 The cross-entropy head is a linear layer with one output per person, followed by softmax and the cross-entropy loss.
-The ArcFace head~\cite{deng2019arcface} normalizes the embedding $x$ and the weight $w_j$ of each person $j$, so the score depends only on the angle $\theta_j$ between them.
+The ArcFace head~\autocite{deng2019arcface} normalizes the embedding $x$ and the weight $w_j$ of each person $j$, so the score depends only on the angle $\theta_j$ between them.
 For the correct person $y$ it adds the margin $m$ to the angle:
 \begin{equation}
   L = -\log \frac{e^{s\cos(\theta_y + m)}}{e^{s\cos(\theta_y + m)} + \sum_{j \neq y} e^{s\cos\theta_j}} .
