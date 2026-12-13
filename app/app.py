@@ -6,8 +6,8 @@ and Gradio's file cache deletes files older than 5 minutes every 5 minutes. A ca
 browser to Python as a data: URI and stays in memory; your photo is shown the same way, so it is never
 written to disk. The page has two screens:
 1. Start: what the demo does and the webcam preview (it starts when the page opens). "Take a photo" counts
-   3 - 2 - 1 on the preview and takes the photo; "or upload a photo" takes a file. Without a face the page stays
-   here with a note.
+   3 - 2 - 1 on the preview and takes the photo; "or upload a photo" takes a file. Below the buttons, three short
+   steps say how it works. Without a face the page stays here with a note (in place of the steps).
 2. Result: your photo and your twin side by side, the same size, with the % circle in its own column between
    them (so it never covers a face); the twin's name and three more look-alikes below. A click on one of them
    puts that person in the twin's place (and the twin into the list). "Try again" goes back to the start with
@@ -43,7 +43,6 @@ import argparse
 import base64
 import csv
 import html
-import random
 import re
 from pathlib import Path
 
@@ -68,16 +67,18 @@ TEXT = {
         "title": "Wer ist das?",
         "not_saved": "Dein Foto wird nicht gespeichert",
         # screen 1: start
-        "start_label": "KI-Gesichts-Demo",
         "start_heading": "Welchem Promi siehst du ähnlich?",
         "start_line": "Schau in die Kamera. Eine KI vergleicht dein Gesicht mit {n} bekannten Promis und findet "
                       "deinen Zwilling.",
         "many": "vielen",
         "camera": "Kamera-Vorschau",
         "face_guide": "Gesicht hierhin",
-        "faces_heading": "Bist du einer von ihnen?",
         "take_photo": "Foto machen",
         "upload": "oder Foto hochladen",
+        "steps_label": "So geht's",
+        "step_1": "Foto machen",
+        "step_2": "Promi-Zwilling sehen und auswählen",
+        "step_3": "Selfie mit deinem Promi machen",
         "no_face": "Kein Gesicht gefunden. Versuch es nochmal mit dem Gesicht in der Mitte.",
         "looking": "Suche deinen Zwilling …",
         "no_camera": "Die Kamera ist nicht bereit. Erlaube die Kamera im Browser oder lade ein Foto hoch.",
@@ -105,16 +106,18 @@ TEXT = {
         "title": "Who is it?",
         "not_saved": "Your photo is not saved",
         # screen 1: start
-        "start_label": "Face AI demo",
         "start_heading": "Which celebrity do you look like?",
         "start_line": "Look into the camera. An AI compares your face with {n} well-known celebrities and finds "
                       "your twin.",
         "many": "many",
         "camera": "Camera preview",
         "face_guide": "Put your face here",
-        "faces_heading": "Could you be one of them?",
         "take_photo": "Take a photo",
         "upload": "or upload a photo",
+        "steps_label": "How it works",
+        "step_1": "Take a photo",
+        "step_2": "See your celebrity twin and pick one",
+        "step_3": "Take a selfie with your celebrity",
         "no_face": "No face found. Try again with your face in the middle.",
         "looking": "Looking for your twin …",
         "no_camera": "The camera is not ready. Allow the camera in the browser, or upload a photo.",
@@ -164,6 +167,10 @@ UPLOAD_DIR = Path(get_upload_folder())  # where Gradio stores visitor photos; on
 # preprocess.py keeps source_path as it got it: relative to the start folder (LFW) or to its --image-root
 # (data/celeb_raw for the celebrity photos). The root is not saved, so we try these folders in this order.
 ORIGINAL_ROOTS = (Path("."), Path("data/celeb_raw"))
+# The height of both photos on the result screen (your photo and the twin), sized with the window height like
+# the start screen, so the circle, the name, "Also looks like" and the buttons fit without scrolling at
+# 1366 x 768 (also with the browser bars, 673 px high) and 1920 x 1080, also with a name on two lines.
+PHOTO_H = "clamp(160px, calc(100dvh - 510px), 440px)"
 # The % circle has its own column between the two photos (.score-badge), so it never covers a face. On a phone the three are stacked: your photo, the circle, the twin.
 # The class names below the "Gradio" line are internals of Gradio 6.30 (pinned in requirements.txt).
 # The face guide on the camera is CSS text, so it follows the page's lang attribute (set by the switch).
@@ -190,16 +197,16 @@ body, .gradio-container {{ background: {PAGE} !important; color: {TEXT_COLOR}; }
 .lang-switch button:focus-visible {{ outline: 2px solid {TEXT_COLOR}; outline-offset: 2px; }}
 .brand, .start-heading, .twin-name, .score-circle .pct, .also-item b, .countdown,
 .find-button, .pill-button {{ font-family: 'Space Grotesk', sans-serif !important; font-weight: 700 !important; }}
-.brand {{ font-size: 30px; line-height: 1.2; color: {TEXT_COLOR}; }}
+.brand {{ font-size: 22px; line-height: 1.2; color: {TEXT_COLOR}; }}
 .note, .lead, .source, .footnote, .figcap {{ font-size: 15px; color: {MUTED}; }}
-/* screen 1: one centered column that fits the window without scrolling (1366 x 768 and 1920 x 1080);
-   the camera and the photo row are sized with the window height */
-.start-screen {{ --cam-h: clamp(200px, calc(73dvh - 235px), 620px); --face: clamp(48px, 8.5dvh, 92px);
-  max-width: 1100px; margin: 0 auto !important; width: 100%; align-items: center; text-align: center;
-  gap: clamp(8px, 1.6dvh, 18px) !important; padding-top: clamp(8px, 2dvh, 24px); }}
+/* screen 1: one centered column that fits the window without scrolling (1366 x 768 and 1920 x 1080). It fills
+   the window below the header and is centered in it; the camera gets all the height the rest does not need.
+   109 px = the header with the space above the column (93 px) + Gradio's space below it (16 px). The camera
+   height was measured in Edge (#130): the rest of the column needs about 14 % of the height + 107 px. */
+.start-screen {{ --cam-h: clamp(200px, calc(86dvh - 224px), 1000px); min-height: calc(100dvh - 109px);
+  justify-content: center; max-width: 1100px; margin: 0 auto !important; width: 100%; align-items: center;
+  text-align: center; gap: clamp(8px, 1.6dvh, 18px) !important; }}
 .start-screen > * {{ width: 100%; }}
-.start-label {{ margin: 0 0 6px; font-size: 13px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase;
-  color: {ACCENT}; }}
 .start-heading {{ font-size: clamp(32px, 6dvh, 60px); line-height: 1.05; letter-spacing: -1px; margin: 0 0 8px;
   color: {TEXT_COLOR}; text-wrap: balance; }}
 .start-line {{ font-size: clamp(16px, 2.3dvh, 19px); line-height: 1.45; color: {MUTED}; margin: 0 auto;
@@ -208,8 +215,8 @@ body, .gradio-container {{ background: {PAGE} !important; color: {TEXT_COLOR}; }
 .start-screen .find-button {{ min-height: clamp(52px, 7.5dvh, 64px); }}
 #start-note {{ display: flex; justify-content: center; }}
 #start-note:empty, #start-note .html-container:has(> .prose:empty) {{ display: none; }}
-/* a note ("No face found …") takes the place of the photo row's heading, so the page still fits */
-#start-screen:has(.start-note) #faces-heading {{ display: none !important; }}
+/* a note ("No face found …") takes the place of the three steps, so the page still fits */
+#start-screen:has(.start-note) #guide {{ display: none !important; }}
 .start-note {{ margin: 0; padding: 10px 14px; border-left: 4px solid {ACCENT}; background: {WHITE};
   color: {TEXT_COLOR}; font-size: 16px; font-weight: 600; }}
 .start-note.looking {{ border-left-color: {SAGE}; font-weight: 500; }}
@@ -228,23 +235,26 @@ body, .gradio-container {{ background: {PAGE} !important; color: {TEXT_COLOR}; }
 #camera video {{ width: 100% !important; height: 100% !important; max-height: none !important; object-fit: cover !important;
   border-radius: 0 !important; }}
 #camera .capture-button, #camera .button-wrap, #camera .top-panel {{ display: none !important; }}
-#camera::before {{ content: ""; position: absolute; z-index: 5; left: 50%; top: 47%; width: 30%; height: 76%;
+/* the oval is 70 % of the preview height and shaped like a face (3 : 4), centered; the label sits in the
+   middle of the free space above it (the top 15 %), so the two never touch */
+#camera::before {{ content: ""; position: absolute; z-index: 5; left: 50%; top: 50%; height: 70%; width: auto;
+  aspect-ratio: 3 / 4;
   transform: translate(-50%, -50%); border: 3px dashed rgba(255, 255, 255, 0.75); border-radius: 50%;
   pointer-events: none; }}
-#camera::after {{ content: "{TEXT[DEFAULT_LANG]["face_guide"]}"; position: absolute; z-index: 5; left: 50%; bottom: 3.5%;
-  transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; background: rgba(62, 35, 51, 0.55);
-  color: #ffffff; font-size: 14px; white-space: nowrap; pointer-events: none; }}
+#camera::after {{ content: "{TEXT[DEFAULT_LANG]["face_guide"]}"; position: absolute; z-index: 5; left: 50%; top: 7.5%;
+  transform: translate(-50%, -50%); padding: 4px 14px; border-radius: 999px; background: rgba(62, 35, 51, 0.55);
+  color: #ffffff; font-size: 18px; white-space: nowrap; pointer-events: none; }}
 {FACE_GUIDES}
 .countdown {{ position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
   font-size: clamp(80px, 18dvh, 160px); color: #FFFFFF; background: rgba(62, 35, 51, 0.25);
   text-shadow: 0 2px 16px rgba(0, 0, 0, 0.5); pointer-events: none; }}
-/* screen 1, bottom: 8 random celebrities of the gallery, round, not clickable */
-.faces-heading {{ margin: 4px 0 8px; font-size: clamp(15px, 2.1dvh, 18px); font-weight: 600; color: {TEXT_COLOR}; }}
-.faces-row {{ display: flex; justify-content: center; flex-wrap: wrap; gap: clamp(8px, 1.4dvh, 16px); margin: 0;
-  padding: 0; list-style: none; min-height: var(--face); }}
-.faces-row li {{ margin: 0; padding: 0; }}
-.faces-row img {{ display: block; width: var(--face); height: var(--face); border-radius: 50%; object-fit: cover;
-  border: 2px solid {WHITE}; box-shadow: 0 0 0 1px {LINE}; }}
+/* screen 1, bottom: how it works in three quiet steps, side by side (stacked on a phone), not clickable */
+.steps {{ display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 40px; margin: 0; padding: 0;
+  list-style: none; }}
+.steps li {{ display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; font-size: 18px;
+  line-height: 1.3; text-align: left; color: {MUTED}; }}
+.steps svg {{ flex: none; display: block; }}
+.step-number {{ font-family: 'Space Grotesk', sans-serif; font-weight: 700; color: {ACCENT}; }}
 /* screen 2: the face-off */
 .faceoff {{ gap: 16px !important; flex-wrap: nowrap !important; align-items: stretch; padding-top: 24px; }}
 .faceoff > .column {{ flex: 1 1 0 !important; min-width: 0 !important; gap: 10px !important; }}
@@ -254,7 +264,7 @@ body, .gradio-container {{ background: {PAGE} !important; color: {TEXT_COLOR}; }
   display: flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; }}
 .score-circle .pct {{ font-size: 56px; line-height: 0.95; color: {ACCENT}; }}
 .kicker {{ font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: {MUTED}; }}
-.you-photo {{ display: block; width: 100%; height: 440px; object-fit: contain; background: {WHITE};
+.you-photo {{ display: block; width: 100%; height: {PHOTO_H}; object-fit: contain; background: {WHITE};
   border: 2px solid {LINE}; box-sizing: border-box; }}
 .bottom-bar {{ align-items: center; gap: 16px !important; flex-wrap: wrap; padding-top: 24px; }}
 /* screen 2: below the face-off */
@@ -309,9 +319,8 @@ footer {{ display: none !important; }}
   .header-right {{ flex-wrap: wrap !important; }}
   .header-right > * {{ flex: 0 1 auto !important; min-width: 0 !important; }}
   .header-right .note {{ white-space: normal; }}
-  .start-screen {{ --face: 56px; }}
   .start-heading {{ font-size: 34px; }}
-  .faces-row {{ display: grid; grid-template-columns: repeat(4, var(--face)); }}
+  .steps {{ flex-direction: column; align-items: flex-start; width: fit-content; margin: 0 auto; }}
   .faceoff {{ flex-wrap: wrap !important; }}
   .faceoff > .column {{ flex: 1 1 100% !important; }}
   .score-badge {{ flex: 1 1 100% !important; width: 100% !important; min-width: 0 !important; }}
@@ -541,20 +550,6 @@ def make_match(model_name: str = "pretrained", device: str = "cpu", gallery_dir:
         return results
 
     match.people = len(set(gallery["identities"].tolist()))
-    match.names = sorted(set(gallery["identities"].tolist()))
-    portraits = {}
-
-    def portrait(name: str) -> np.ndarray:
-        """The person's most typical photo (closest to their mean embedding, so not a photo where the face
-        points belong to someone else), cropped around the face. Made once per person."""
-        if name not in portraits:
-            rows = np.flatnonzero(gallery["identities"] == name)
-            vectors = gallery["embeddings"][rows]
-            best = rows[int(np.argmax(vectors @ vectors.mean(axis=0)))]
-            portraits[name] = portrait_crop(*show_photo(gallery["image_paths"][best], aligned_dir, originals))
-        return portraits[name]
-
-    match.portrait = portrait
     return match
 
 
@@ -638,10 +633,10 @@ def source(rows: list[tuple[str, object]], lang: str = DEFAULT_LANG) -> str:
 
 
 def start_html(people: int | None, lang: str = DEFAULT_LANG) -> str:
-    """Screen 1, top: the label, the heading and what the demo does. people is the size of the twin's gallery."""
+    """Screen 1, top: the heading and what the demo does. people is the size of the twin's gallery."""
     text = TEXT[lang]
     line = text["start_line"].format(n=number(people, lang) if people else text["many"])
-    return (f'<p class="start-label">{text["start_label"]}</p><h1 class="start-heading">{text["start_heading"]}</h1>'
+    return (f'<h1 class="start-heading">{text["start_heading"]}</h1>'
             f'<p class="start-line">{no_break(line)}</p>')
 
 
@@ -653,30 +648,25 @@ def lang_switch_html(lang: str) -> str:
     return f'<div class="lang-switch" role="group" aria-label="{TEXT[lang]["language"]}">{" | ".join(buttons)}</div>'
 
 
-def portrait_crop(image: np.ndarray, landmarks: np.ndarray | None, size: int = 184) -> np.ndarray:
-    """A square size x size crop around the face (about 4 eye distances wide), for a small round photo.
-    Without face points: the middle square of the photo."""
-    height, width = image.shape[:2]
-    if landmarks is None:
-        side, x, y = min(height, width), width / 2, height / 2
-    else:
-        side = min(4.2 * float(np.linalg.norm(landmarks[1] - landmarks[0])), height, width)
-        x, y = landmarks.mean(axis=0)
-    left = int(round(min(max(x - side / 2, 0), width - side)))
-    top = int(round(min(max(y - side / 2, 0), height - side)))
-    side = int(side)
-    return cv2.resize(image[top:top + side, left:left + side], (size, size), interpolation=cv2.INTER_AREA)
+# Small line icons for the three steps (#130): a camera, two people (you and your twin), a phone with a person.
+# They take the text color (currentColor), and screen readers skip them.
+STEP_ICONS = tuple(
+    '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" '
+    f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">{shapes}</svg>'
+    for shapes in ('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+                   '<circle cx="8" cy="8" r="3"/><path d="M3 19c0-3 2.2-5 5-5s5 2 5 5"/>'
+                   '<circle cx="16.5" cy="8" r="3"/><path d="M14 14.2c.8-.2 1.6-.2 2.5-.2 2.8 0 5 2 5 5"/>',
+                   '<rect x="6" y="2.5" width="12" height="19" rx="2"/><circle cx="12" cy="10" r="2.5"/>'
+                   '<path d="M8.5 17c.6-2 2-3 3.5-3s2.9 1 3.5 3"/>'))
 
 
-def faces_html(match, k: int = 8, rng=random) -> str:
-    """Screen 1, bottom: k different random people of the gallery as small round photos (new ones on every page
-    load), "" if the gallery has no portraits. The photos are not buttons."""
-    names = getattr(match, "names", [])
-    if not names:
-        return ""
-    items = "".join(f'<li><img alt="{html.escape(name)}" title="{html.escape(name)}" width="92" height="92" '
-                    f'src="{jpeg_uri(match.portrait(name))}"></li>' for name in rng.sample(names, min(k, len(names))))
-    return f'<ul class="faces-row" aria-labelledby="faces-title">{items}</ul>'  # the heading's text, in each language
+def guide_html(lang: str = DEFAULT_LANG) -> str:
+    """Screen 1, bottom: how the demo works, in three steps, each with an icon, a number and a short text.
+    Not clickable."""
+    text = TEXT[lang]
+    items = "".join(f'<li>{icon}<span class="step-number">{i}</span><span>{text[f"step_{i}"]}</span></li>'
+                    for i, icon in enumerate(STEP_ICONS, start=1))
+    return f'<ol class="steps" aria-label="{text["steps_label"]}">{items}</ol>'
 
 
 def note_html(text: str) -> str:
@@ -687,11 +677,6 @@ def note_html(text: str) -> str:
 def looking_html(lang: str = DEFAULT_LANG) -> str:
     """Shown while the photo is searched, in place of Gradio's timer ("0.0s")."""
     return f'<p class="start-note looking" role="status">{html.escape(TEXT[lang]["looking"])}</p>'
-
-
-def faces_heading_html(lang: str = DEFAULT_LANG) -> str:
-    """The heading above the photo row; the row's aria-labelledby points to its id."""
-    return f'<h2 class="faces-heading" id="faces-title">{TEXT[lang]["faces_heading"]}</h2>'
 
 
 def note_for(key: str, lang: str) -> str:
@@ -758,8 +743,7 @@ def build_demo(matchers: dict[str, list[tuple[str, object]]], you_photo=your_pho
     The language switch only changes texts: it never changes the stored result, the photo, the tapped person, the
     model or the face points, so nothing is searched again (#128)."""
     first = next(iter(matchers))
-    twin_gallery = matchers[first][-1][1]  # the gallery the twin comes from
-    people = getattr(twin_gallery, "people", None)
+    people = getattr(matchers[first][-1][1], "people", None)  # the size of the gallery the twin comes from
 
     def search(photo, points):
         return {name: [match(photo, points=points) for _, match in rows] for name, rows in matchers.items()}
@@ -825,7 +809,7 @@ def build_demo(matchers: dict[str, list[tuple[str, object]]], you_photo=your_pho
                 privacy: f'<span class="note">{text["not_saved"]}</span>', switch: lang_switch_html(lang),
                 start_text: start_html(people, lang),
                 photo_button: text["take_photo"], upload_button: gr.update(label=text["upload"]),
-                **({faces_title: faces_heading_html(lang)} if faces_title is not None else {}),
+                guide: guide_html(lang),
                 **note_out(key, lang), again_button: text["try_again"], model_button: model_button_text(model_name, lang),
                 points_box: gr.update(label=text["points"]), footnote: f'<p class="footnote">{text["scale"]}</p>',
                 you_view: relabel_you(view, lang)}
@@ -835,9 +819,6 @@ def build_demo(matchers: dict[str, list[tuple[str, object]]], you_photo=your_pho
         if chosen not in TEXT:
             return {language: gr.skip()}
         return {language: chosen, **texts(chosen, model_name, key, view)}
-
-    def random_faces():
-        return faces_html(twin_gallery)
 
     def choose(evt: gr.EventData):
         return evt._data.get("name") if isinstance(evt._data, dict) else None
@@ -871,12 +852,7 @@ def build_demo(matchers: dict[str, list[tuple[str, object]]], you_photo=your_pho
                                                 elem_id="upload", elem_classes="link-button", scale=0)
             note = gr.HTML("", elem_id="start-note", container=False, padding=False)
             photo_data = gr.Textbox(visible=False)  # filled by TAKE_PHOTO in the browser
-            faces_title = None
-            if getattr(twin_gallery, "names", None):
-                faces_title = gr.HTML(faces_heading_html(lang), elem_id="faces-heading", container=False,
-                                      padding=False)
-                faces = gr.HTML("", elem_id="faces", container=False, padding=False)
-                demo.load(random_faces, None, faces, show_progress="hidden")  # new people on every page load
+            guide = gr.HTML(guide_html(lang), elem_id="guide", container=False, padding=False)
         # screen 2: result
         with gr.Row(elem_classes="faceoff", elem_id="faceoff", visible=False) as faceoff:
             with gr.Column():
@@ -885,7 +861,7 @@ def build_demo(matchers: dict[str, list[tuple[str, object]]], you_photo=your_pho
             badge = gr.HTML(elem_id="badge", elem_classes="score-badge", container=False, padding=False)
             with gr.Column():
                 twin = gr.Image(label=text["twin"], alt_text=text["twin"], show_label=False, interactive=False,
-                                container=False, buttons=[], height=440, elem_id="twin", elem_classes=["tile", "tile-twin"])
+                                container=False, buttons=[], height=PHOTO_H, elem_id="twin", elem_classes=["tile", "tile-twin"])
                 caption = gr.HTML("", elem_id="twin-caption", container=False, padding=False)
         with gr.Column(elem_id="result-screen", visible=False) as result_screen:
             with gr.Row(elem_classes="result-row"):
@@ -920,9 +896,8 @@ def build_demo(matchers: dict[str, list[tuple[str, object]]], you_photo=your_pho
         # the language switch: texts only (never state, you, pick, model, the face points' value or the result),
         # then show() draws the result in the new language from the stored result (no new search), then the
         # page's lang attribute and title
-        switch_outputs = [language, brand, privacy, switch, start_text, photo_button, upload_button,
-                          *([faces_title] if faces_title is not None else []), note, note_key, again_button,
-                          model_button, points_box, footnote, you_view]
+        switch_outputs = [language, brand, privacy, switch, start_text, photo_button, upload_button, guide,
+                          note, note_key, again_button, model_button, points_box, footnote, you_view]
         switch.click(switch_language, [model, note_key, you_view], switch_outputs, show_progress="hidden").then(
             **show_args).then(None, js=SET_PAGE_LANG)
     return demo

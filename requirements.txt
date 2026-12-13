@@ -13,3 +13,5 @@ gradio==6.30.0
 PyYAML==6.0.3
 tqdm==4.70.1
 pytest==9.1.1
+# Only for printing the poster PDF (scripts/poster/poster_pdf.py).
+websocket-client==1.9.2
