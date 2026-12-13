@@ -1,5 +1,6 @@
 % Discussion and limitations. Numbers: results/, docs/decisions.md (entries "Does the hypothesis
-% hold?", "Error analysis with the attributes", "Does everyone get the same twin?").
+% hold?", "Error analysis with the attributes", "Does everyone get the same twin?",
+% "Do look-alikes share more attributes than random people?").
 % AI help: the whole section was drafted with AI help (Claude) from these sources,
 % then checked by us against the tables.
 \section{Discussion \& Limitations}
@@ -27,6 +28,12 @@ Every one of the 119 celebrities in the demo gallery is the twin at least once.
 The most common twin comes up for 4.6\,\% of the visitors with our model, about five times the fair share of 0.8\,\%.
 The Gini value of the counts is 0.47 (random: 0.10), so the twins are clearly more uneven than chance, but no single face is the twin for everybody~\cite{radovanovic2010hubs}.
 These visitors are mostly men and politicians, unlike the guests of the KI-Con.
+
+\paragraph{Do the twins look alike?}
+We also checked whether twins share more of the 40 CelebA attributes than random pairs; the twin of a test photo is the most similar photo of another test person.
+A random other person shares 73.0\,\% of the attributes, the twin 80.3 to 82.5\,\%, in every run.
+About half of this gain is the sex: against a random person of the same sex (77.2\,\%) the twin is still 3.1 to 5.4 points ahead, mostly in hair (bangs, hair colour) and face (cheekbones).
+Some attributes, such as smiling, describe the photo and not the face, so part of this gain may come from similar photos.
 
 \paragraph{Privacy.}
 We show no CelebA photos outside our team, the demo runs only on our laptop, and webcam photos are not stored in the repository.
