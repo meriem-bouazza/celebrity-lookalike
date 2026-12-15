@@ -1,0 +1,87 @@
+# Builds paper/ the way the proceedings repository does (scripts/build-paper.sh):
+# metadata check, latexmk, log check (references, labels, bibliography), 4-page limit.
+# paper/build.sh and paper/paper.tex need scripts/ and proceedings/ from that repository,
+# so we clone it and build our paper in papers/celebrity-lookalike/ there.
+name: Paper
+
+on:
+  push:
+    paths:
+      - "paper/**"
+      - ".github/workflows/paper.yml"
+  pull_request:
+    paths:
+      - "paper/**"
+      - ".github/workflows/paper.yml"
+
+permissions:
+  contents: read
+
+env:
+  PROCEEDINGS_REPO: https://github.com/dmu1981/AAIProceedings_WS2627
+  PAPER_DIR: proceedings/papers/celebrity-lookalike
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Same packages as the proceedings CI. texlive-pictures has qrcode and tikz,
+      # which proceedings/main.tex loads; tex-gyre is only needed for the volume cover.
+      - name: Install TeX and PDF tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-recommended \
+            texlive-latex-extra texlive-fonts-recommended texlive-bibtex-extra texlive-pictures \
+            biber poppler-utils lmodern tex-gyre
+
+      - name: Get the proceedings template
+        run: |
+          git clone --depth 1 "$PROCEEDINGS_REPO" proceedings
+          echo "Proceedings commit: $(git -C proceedings rev-parse HEAD)"
+
+      - name: Copy our paper into the template
+        run: |
+          mkdir -p "$PAPER_DIR"
+          cp -r paper/. "$PAPER_DIR/"
+          rm -f "$PAPER_DIR/paper.pdf" "$PAPER_DIR/.gitkeep"
+
+      - name: Build and check the paper (build.sh of the proceedings)
+        run: bash "$PAPER_DIR/build.sh"
+
+      - name: Check the page count
+        run: |
+          pages="$(pdfinfo "$PAPER_DIR/paper.pdf" | awk '/^Pages:/ { print $2 }')"
+          echo "Pages: $pages"
+          if [ -z "$pages" ] || [ "$pages" -gt 4 ]; then
+            echo "::error title=Page limit::The paper has ${pages:-unknown} pages; the maximum is 4."
+            exit 1
+          fi
+
+      # .build/ is a hidden folder, which upload-artifact skips, so copy the files first.
+      # The PDF is also kept when a check fails (for example more than 4 pages).
+      - name: Collect PDF and logs
+        if: always()
+        run: |
+          mkdir -p out
+          cp "$PAPER_DIR/.build/paper.pdf" out/ 2>/dev/null || true
+          cp "$PAPER_DIR/.build/paper.log" "$PAPER_DIR/.build/paper.blg" out/ 2>/dev/null || true
+
+      - name: Upload the PDF
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paper-pdf
+          path: out/paper.pdf
+          if-no-files-found: warn
+
+      - name: Upload the logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paper-logs
+          path: |
+            out/paper.log
+            out/paper.blg
+          if-no-files-found: ignore
