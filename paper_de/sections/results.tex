@@ -1,0 +1,63 @@
+% Ergebnisse, übersetzt aus paper/sections/results.tex (#88). Figures are copies of paper/figures
+% (English axis labels). AI help: translated with AI help (Claude), then checked by us.
+\section{Ergebnisse \& Auswertung}
+\label{sec:lookalike-results}
+
+Tabelle~\ref{tab:lookalike-test} und Abbildung~\ref{fig:lookalike-test} zeigen Top-1 auf den 1.000 Testpersonen.
+Ohne Training auf Gesichtern erreicht das ImageNet-Netz 12,2\,\% Top-1 und 22,6\,\% Top-5.
+Alle trainierten Modelle sind besser, und alle verbessern sich stark mit mehr Fotos pro Person: von 15 bis 17\,\% bei $N = 2$ auf 64 bis 67\,\% bei $N = 20$.
+
+\begin{table}[t]
+  \centering
+  \small
+  \caption{Top-1 (\%) auf den Testpersonen: Mittelwert von 3 Seeds, niedrigster bis höchster Seed in Klammern. CE: Cross-Entropy. AF: ArcFace mit den Einstellungen von CE. AF eigen: ArcFace mit eigenen Einstellungen (10 Epochen).}
+  \label{tab:lookalike-test}
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{rccc}\toprule
+    $N$ & CE & AF & AF eigen \\ \midrule
+    2  & 16,0 {\scriptsize (15,7--16,2)} & 16,6 {\scriptsize (16,4--16,8)} & 14,6 {\scriptsize (14,4--14,9)} \\
+    5  & 30,0 {\scriptsize (28,7--31,3)} & 28,3 {\scriptsize (27,2--29,1)} & 25,3 {\scriptsize (24,7--25,9)} \\
+    10 & 48,5 {\scriptsize (47,8--49,8)} & 49,1 {\scriptsize (48,7--49,4)} & 46,5 {\scriptsize (45,7--47,1)} \\
+    20 & 63,8 {\scriptsize (63,1--64,6)} & 64,4 {\scriptsize (64,1--64,7)} & 66,8 {\scriptsize (66,7--67,0)} \\ \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{\subfix{figures/results_test.pdf}}
+  \caption{Top-1 auf den Testpersonen über der Zahl der Trainingsfotos pro Person. Linie: Mittelwert von 3 Seeds; Band: niedrigster bis höchster Seed.}
+  \label{fig:lookalike-test}
+\end{figure}
+
+\paragraph{Gleiche Einstellungen für beide Verlustfunktionen.}
+ArcFace minus Cross-Entropy ergibt $+0{,}5$, $-1{,}7$, $+0{,}6$ und $+0{,}6$ Punkte in Top-1 für $N = 2, 5, 10, 20$.
+Die meisten dieser Unterschiede sind kleiner als die Streuung über die Seeds.
+Nur bei $N = 2$ liegen alle ArcFace-Seeds über allen Cross-Entropy-Seeds, und das nur um etwa einen halben Punkt.
+In Top-5 sind die Unterschiede $+0{,}1$, $-4{,}0$, $-1{,}6$ und $-0{,}4$ Punkte; der einzige Unterschied größer als die Streuung ist $N = 5$, wo Cross-Entropy besser ist.
+Unsere Hypothese wird also nicht gestützt: ArcFace ist bei wenigen Fotos nicht klar besser, und der Abstand wird mit mehr Fotos nicht kleiner.
+
+\paragraph{Validierungskurven.}
+Abbildung~\ref{fig:lookalike-curves} zeigt, warum die gleichen Einstellungen für ArcFace unpassend sein könnten.
+Bei $N = 20$ erreicht ArcFace sein bestes Validierungs-Top-1 in Epoche 8 (72,7\,\%) und verliert bis Epoche 20 langsam 2 Punkte, während Cross-Entropy in der letzten Epoche am besten ist (70,1\,\%).
+Weil die letzte Epoche zählt, kostet das ArcFace mehr als Cross-Entropy.
+Bei $N = 2$ sind beide Kurven ab etwa Epoche 10 flach.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.85\columnwidth]{\subfix{figures/val_curves_n20.pdf}}
+  \caption{Top-1 auf den Validierungspersonen pro Epoche für $N = 20$, mit der besten Epoche der Mittelwertlinie markiert.}
+  \label{fig:lookalike-curves}
+\end{figure}
+
+\paragraph{ArcFace mit eigenen Einstellungen.}
+Mit 10 statt 20 Epochen ist ArcFace bei wenigen Fotos schlechter als Cross-Entropy ($-1{,}4$, $-4{,}6$ und $-2{,}1$ Punkte für $N = 2, 5, 10$) und bei vielen besser ($+3{,}0$ Punkte für $N = 20$, 66,8\,\% gegen 63,8\,\%).
+Für jedes $N$ überlappen sich die Seed-Bereiche der beiden nicht.
+Top-5 zeigt das gleiche Muster (81,4\,\% gegen 80,2\,\% für $N = 20$).
+Das ist das Gegenteil unserer Hypothese: ArcFace hat bei vielen Fotos pro Person geholfen, nicht bei wenigen.
+Cross-Entropy wurde nicht abgestimmt, daher bevorzugt dieser Vergleich ArcFace leicht.
+
+\paragraph{Fehler nach Gesichtsattributen.}
+Mit fünf CelebA-Attributen haben wir Top-1 von Testfotos mit und ohne das jeweilige Attribut verglichen.
+Unscharfe Fotos sind für jedes $N$ am schwierigsten ($-7{,}5$ Punkte bei $N = 2$ und $-23{,}6$ bei $N = 20$, Cross-Entropy).
+Fotos von Männern werden 6 bis 16 Punkte häufiger gefunden als Fotos von Frauen.
+ArcFace zeigt dasselbe Muster.
