@@ -114,7 +114,10 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <section class="sec" style="flex: 1">
 <h2 class="sh">WEBBASIERTER DEMONSTRATOR</h2>
 <div class="sb" style="flex: 1">
-<img src="./figures/demo_result.png" alt="Demo-Ergebnis: Beispielfoto, 50 % ähnlich, rechts ein frei lizenziertes Foto von Millie Bobby Brown" style="width: 82%; height: auto; display: block; margin: 0 auto">
+<div style="display: flex; align-items: center; gap: 20px">
+<img src="./figures/demo_result.png" alt="Demo-Ergebnis: Beispielfoto, 50 % ähnlich, rechts ein frei lizenziertes Foto von Millie Bobby Brown" style="width: 70%; height: auto; display: block">
+<p style="margin: 0; flex: 1; text-align: center; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 34px; line-height: 1.25; color: #7a4a63">Probier es selbst am Stand aus!</p>
+</div>
 <p class="cap">Abbildung 5: Demo mit Beispielfoto [9], fertiges Modell [4]: Zwilling ist Millie Bobby Brown (50&nbsp;%), knapp vor Platz 2 (48&nbsp;%). Promi-Foto frei lizenziert [10].</p>
 <ul>
 <li>Vergleich mit <b>119 bekannten Promis</b> (Pins [7], LFW [3]).</li>
@@ -135,8 +138,9 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <ul>
 <li><b>Vermutung</b> (ArcFace, beide Varianten): <i>s</i>&nbsp;=&nbsp;64 und <i>m</i>&nbsp;=&nbsp;0,5 stammen aus Arbeiten mit vielen Fotos pro Person [1]; bei 2–5 Fotos ist die Margin vielleicht zu streng.</li>
 <li><b>Männer/Frauen</b> (Cross-Entropy, N&nbsp;=&nbsp;20): 71,5&nbsp;% vs. 59,0&nbsp;%.</li>
-<li><b>Hubness</b> (ein Promi für alle?, ArcFace, N&nbsp;=&nbsp;20): Jeder Promi ist mal Zwilling, der häufigste bei 4,6&nbsp;% von 4.066 LFW-Gesichtern statt fair 0,8&nbsp;%, Gini 0,47 (Zufall: 0,10). Also ungleicher als Zufall, aber kein Dauer-Zwilling.</li>
+<li><b>Hubness – ein Promi für alle?</b> (ArcFace, N&nbsp;=&nbsp;20): Häufigster Zwilling bei 4,6&nbsp;% von 4.066 LFW-Gesichtern (fair: 0,8&nbsp;%), Gini 0,47 (Zufall: 0,10): ungleich, kein Dauer-Zwilling.</li>
 <li><b>Grenzen:</b> 3 Seeds, Cross-Entropy nicht getunt, kleine Galerie.</li>
+<li><b>Ausblick:</b> kleinere Margin, Cross-Entropy tunen, mehr Seeds.</li>
 </ul>
 </div>
 </section>
