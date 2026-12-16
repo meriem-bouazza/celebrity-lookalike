@@ -22,5 +22,5 @@ SOFTWARE.
 
 ---
 This license covers the source code in this repository only. Face datasets
-(e.g. CelebA, VGGFace2, LFW) and pretrained weights from third parties are
-subject to their own licenses and are not distributed with this repository.
+(e.g. CelebA, VGGFace2, LFW, Pins) and pretrained weights from third parties
+are subject to their own licenses and are not distributed with this repository.
