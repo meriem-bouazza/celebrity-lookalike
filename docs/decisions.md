@@ -483,6 +483,7 @@ Template:
   - VGGFace2 was withdrawn. If the KI-Con or the professor do not want withdrawn data, we switch the demo to our own model (`data/gallery/ours.npz`, one click in the app). Since #106 the demo shows both models side by side, so this now needs a small change in `app/app.py`.
   - No commercial use and no online service with this model.
 - Who: Melina
+- Update 2026-12-16: The ready-made model is the default; our model is one click away ("What does our own model say?", needs data/gallery/celeb/ours.npz and our checkpoint). To show only our model, the default in app/app.py must change.
 
 ## 2026-11-29: Big gallery for the most similar faces
 
@@ -501,6 +502,7 @@ Template:
   - The LFW photos are about 20 years old.
   - The demo shows the aligned 112 x 112 crops, so the look-alikes look pixelated. We fix this in "Show the original photos in the demo".
 - Who: Meriem
+- Update 2026-12-16: The page no longer shows the big gallery. The twin and places 2 to 4 all come from the 119 celebrities; the big gallery only gives the look-alike scale. The demo shows the original photos, not the 112 x 112 crops.
 ## 2026-11-29: Test numbers for ArcFace with its own settings
 
 - Decision: The chosen setting (10 epochs, margin 0.5) was evaluated once on the test people, like in "Final numbers on the test people". This is our second result. After this we do not change the training anymore.
