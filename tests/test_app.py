@@ -101,6 +101,44 @@ def test_one_row_without_big_gallery(tmp_path, fake_model):
     assert [label for label, _ in rows["pretrained"]] == ["Your Top 4 Look-Alikes"]
 
 
+def gallery_with_ours(tmp_path, monkeypatch, checkpoint):
+    # pretrained.npz and ours.npz exist; our model's loader only records that it was called
+    write_gallery(tmp_path)
+    (tmp_path / "ours.npz").write_bytes((tmp_path / "pretrained.npz").read_bytes())
+    loaded = []
+    monkeypatch.setitem(app.MODELS, "ours", (lambda device: loaded.append(device) or load_pretrained(device, None),
+                                              embed_pretrained))
+    monkeypatch.setattr(app, "OURS_CHECKPOINT", checkpoint)
+    args = app.parse_args(["--gallery-dir", str(tmp_path), "--aligned-dir", str(tmp_path),
+                           "--big-gallery-dir", str(tmp_path / "missing")])
+    return args, loaded
+
+
+def test_missing_checkpoint_runs_only_the_ready_made_model(tmp_path, fake_model, monkeypatch):
+    # a fresh clone: ours.npz is there, but our weights are not in Git -> no crash, only the ready-made model
+    args, loaded = gallery_with_ours(tmp_path, monkeypatch, tmp_path / "no_such" / "model.pt")
+    rows = app.make_rows(args)
+    assert list(rows) == ["pretrained"] and loaded == []
+    demo = app.build_demo(rows, you_photo=fake_you)
+    assert by_id(demo, "model").visible is False  # no "What does our own model say?"
+
+
+def test_missing_checkpoint_warns_in_the_terminal(tmp_path, fake_model, monkeypatch, capsys):
+    args, _ = gallery_with_ours(tmp_path, monkeypatch, tmp_path / "no_such" / "model.pt")
+    app.make_rows(args)
+    err = capsys.readouterr().err
+    assert "Warning" in err and "model.pt" in err and "ready-made model only" in err
+
+
+def test_existing_checkpoint_loads_our_model(tmp_path, fake_model, monkeypatch, capsys):
+    checkpoint = tmp_path / "model.pt"
+    checkpoint.write_bytes(b"")  # only its existence counts here; the loader is faked
+    args, loaded = gallery_with_ours(tmp_path, monkeypatch, checkpoint)
+    rows = app.make_rows(args)
+    assert list(rows) == ["pretrained", "ours"] and loaded == ["cpu"]
+    assert "Warning" not in capsys.readouterr().err
+
+
 def test_main_stops_when_gallery_folder_has_no_gallery(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["app.py", "--gallery-dir", str(tmp_path / "celeb")])
     with pytest.raises(SystemExit, match="pretrained.npz"):

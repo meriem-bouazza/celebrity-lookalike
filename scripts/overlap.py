@@ -5,7 +5,7 @@ CelebA has no names, so we compare faces: one mean embedding (centroid) per pers
 ready-made face model. A pair is a likely match if the cosine similarity of the centroids is at
 least ``--threshold``. The script first measures on LFW alone how well this threshold works.
 
-Usage (in the container; the LFW gallery must exist, see README "Run"):
+Usage (in the container; the LFW gallery must exist, see docs/reproduce.md, "Run"):
     PYTHONPATH=src python scripts/overlap.py --device cuda
 """
 

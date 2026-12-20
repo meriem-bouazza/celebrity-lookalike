@@ -19,13 +19,14 @@ All visible texts are in TEXT below, in simple German ("de", the default) and si
 "DE | EN" in the header changes them at once on both screens; it keeps the result, the model and the face
 points and does not search again (#128).
 
-Usage (the gallery must exist, see README "Run"):
+Usage (the gallery must exist, see docs/reproduce.md, "Run"):
     python app/app.py
     python app/app.py --device cuda
     python app/app.py --gallery-dir data/gallery/celeb --aligned-dir data/aligned/celeb   # celebrity gallery (#71)
 The twin is #1 of --gallery-dir and the other look-alikes are its #2 to #4, so the twin always has the highest %
 (#120). The big gallery (#83, #87) is not shown any more; --big-gallery-dir only gives the look-alike scale.
-"Our model" is shown only when ours.npz exists in every gallery folder the demo uses.
+"Our model" is shown only when ours.npz exists in every gallery folder the demo uses and our checkpoint
+(OURS_CHECKPOINT) exists; without the checkpoint the demo warns in the terminal and runs with the ready-made model.
 The look-alikes are shown as their original photos (source_path in <aligned-dir>/meta.csv), because the
 112 x 112 crops look pixelated; if an original is missing, the crop is shown. The matching uses the crops.
 Each look-alike shows a %: 0 % = median score of two strangers, 100 % = 90th percentile of the
@@ -36,6 +37,7 @@ Then open http://127.0.0.1:7860 in the browser.
 """
 
 import os
+import sys
 
 os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")  # must be set before gradio is imported
 
@@ -152,6 +154,7 @@ def number(n: int, lang: str) -> str:
 # The one setting that switches the model: name -> (load, embed); its gallery is <gallery_dir>/<name>.npz.
 MODELS = galleries.MODELS
 MODEL_NAMES = ("pretrained", "ours")  # the demo's order; the labels are in TEXT[lang]["models"]
+OURS_CHECKPOINT = galleries.OURS_CHECKPOINT  # our weights are not in Git: without them only the ready-made model runs
 # Colors (#120). Contrast of text on its background (WCAG, at least 4.5:1): text on page 13.4 and on white 14.1,
 # muted text on page 6.4 and on white 6.7, white on the button 7.0, % on white 7.0.
 PAGE = "#fbf9fa"
@@ -722,6 +725,10 @@ def make_rows(args: argparse.Namespace) -> dict[str, list[tuple[str, object]]]:
     result = {}
     for name in MODEL_NAMES:
         if all((gallery_dir / f"{name}.npz").exists() for _, gallery_dir, _, _ in rows):
+            if name == "ours" and not OURS_CHECKPOINT.exists():  # e.g. a fresh clone with someone else's galleries
+                print(f"Warning: {OURS_CHECKPOINT} is missing, so the demo runs with the ready-made model only.",
+                      file=sys.stderr)
+                continue
             model = MODELS[name][0](args.device)
             # one scale per model (the big gallery's), so the % values stay as they were
             result[name] = [(label, make_match(name, args.device, gallery_dir, aligned_dir, k, model,
@@ -907,7 +914,7 @@ def main() -> None:
     args = parse_args()
     matchers = make_rows(args)
     if "pretrained" not in matchers:  # without it the ready-made model is missing; with no gallery every search fails
-        raise SystemExit(f"No gallery found: {args.gallery_dir / 'pretrained.npz'} is missing. Build it first (README \"Run\").")
+        raise SystemExit(f"No gallery found: {args.gallery_dir / 'pretrained.npz'} is missing. Build it first (docs/reproduce.md, \"Run\").")
     demo = build_demo(matchers, you_photo=lambda photo, points: your_photo(photo, points, args.device))
     demo.launch(server_name="127.0.0.1", share=False, run_history=False,  # Gradio would keep every photo in the browser
                 css=CSS, theme=THEME, head=FONTS, js=ON_LOAD, i18n=ENGLISH,
