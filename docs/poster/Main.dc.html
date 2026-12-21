@@ -29,10 +29,11 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <div style="width: 3179px; height: 2245px; box-sizing: border-box; padding: 48px 64px 40px; background: #f6f2f4; font-family: Inter, sans-serif; color: #3e2333; display: flex; flex-direction: column; gap: 28px">
 
 <header style="background: #7a4a63; border-radius: 20px; padding: 28px 48px; display: flex; align-items: center; justify-content: space-between; gap: 48px; color: #ffffff">
-<div style="display: flex; flex-direction: column; gap: 10px; min-width: 0">
-<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 120px; line-height: 1; letter-spacing: -1px; color: #ffffff">Celebrity-Lookalike</h1>
-<p style="margin: 0; font-size: 46px; font-style: italic; color: #f3e9ee">Wie gut lernt eine KI Gesichter, wenn sie nur wenige Fotos pro Person sieht?</p>
-<p style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 38px; letter-spacing: 1px">MERIEM BOUAZZA, MELINA TSIGKA</p>
+<div style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 98px; line-height: 1; letter-spacing: -1px; color: #ffffff">Celebrity-Lookalike</h1>
+<p style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 40px; line-height: 1.15; color: #ffffff">Ähnlichkeitsbasierte Gesichtserkennung mit wenigen Fotos pro Person (Few-Shot)</p>
+<p style="margin: 0; font-size: 38px; line-height: 1.15; font-style: italic; color: #f3e9ee">Wie gut lernt eine KI Gesichter, wenn sie nur wenige Fotos pro Person sieht?</p>
+<p style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 34px; line-height: 1.15; letter-spacing: 1px">MERIEM BOUAZZA, MELINA TSIGKA</p>
 
 </div>
 <div style="display: flex; align-items: center; gap: 32px; flex: 0 0 auto">
@@ -48,10 +49,11 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <h2 class="sh">MOTIVATION</h2>
 <div class="sb">
 <ul>
-<li><b>Welchem Promi siehst du ähnlich?</b> Look-alike-Apps beantworten das in Sekunden. Dahinter steckt dieselbe Technik wie beim Entsperren des Handys oder in Fotoarchiven.</li>
+<li><b>Welchem Promi siehst du ähnlich?</b> Look-alike-Apps beantworten das in Sekunden, mit Gesichtserkennung.</li>
 <li><b>So funktioniert es:</b> Ein Netz macht aus jedem Gesicht 512 Zahlen (Embedding). Ähnliche Gesichter liegen nah beieinander, der nächste Promi ist dein Zwilling.</li>
 <li><b>Das Problem:</b> Von einer Person gibt es oft nur 2 bis 20 Fotos, nicht Hunderte.</li>
-<li><b>Forschungsfrage:</b> Lernt ein Netz mit ArcFace bei so wenigen Fotos bessere Embeddings als mit Cross-Entropy?</li>
+<li><b>Überwachung und Ermittlung</b> nutzen dieselbe Technik, oft mit nur 1–2 Fotos pro Person. Fehler können dort Gruppen ungleich treffen: Auch unser Netz findet Männer öfter als Frauen (Top-1, N&nbsp;=&nbsp;20: 71,5&nbsp;% vs. 59,0&nbsp;%).</li>
+<li><b>Forschungsfrage:</b> Lernt ein Netz mit ArcFace (mit Winkel-Margin) bei so wenigen Fotos bessere Embeddings als mit Cross-Entropy (ohne Margin)?</li>
 </ul>
 </div>
 </section>
@@ -59,14 +61,14 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <h2 class="sh">CV/ML-PIPELINE</h2>
 <div class="sb" style="flex: 1">
 <img src="./figures/pipeline.png" alt="Pipeline an einem Beispielfoto: Gesichtsbox von MTCNN, ausgerichtetes Gesicht 112 × 112 px mit 5 Punkten, ResNet-18, 512 Zahlen, ähnlichster Promi" style="width: 100%; height: auto; display: block">
-<p class="cap">Abbildung 1: Beispielfoto [9]. (a) MTCNN findet das Gesicht [5]. (b) Die 5 Gesichtspunkte richten es gerade aus, Zuschnitt auf 112 × 112 px.</p>
+<p class="cap">Abbildung 1: Beispielfoto [9]. MTCNN [5] findet Gesicht und 5 Punkte.</p>
 <ol style="margin: 0; padding-left: 38px; display: flex; flex-direction: column; gap: 8px">
-<li><b>Ausrichtung:</b> Gesicht so drehen und skalieren, dass die Augen immer an derselben Stelle liegen.</li>
-<li><b>Embedding:</b> ResNet-18 (ImageNet [6]), auf Gesichter feinjustiert.</li>
+<li><b>Ausrichtung:</b> Augen immer an derselben Stelle, 112&nbsp;×&nbsp;112&nbsp;px.</li>
+<li><b>Embedding:</b> ResNet-18 (ImageNet [6]), feinjustiert.</li>
 <li><b>Suche:</b> Kosinus zu allen Fotos, die ähnlichste Person gewinnt.</li>
 </ol>
 <img src="./figures/embeddings_tsne_de.png" alt="t-SNE der Embeddings von 20 Testpersonen: ohne Training, Cross-Entropy und ArcFace" style="width: 100%; height: auto; display: block; margin-top: auto">
-<p class="cap">Abbildung 2: t-SNE [8] von 20 Testpersonen, je 10 Fotos. Ohne Training liegen die Fotos einer Person verstreut, nach dem Training bilden sie klare Gruppen.</p>
+<p class="cap">Abbildung 2: t-SNE [8] von 20 Testpersonen, je 10 Fotos. Ohne Training verstreut, danach klare Gruppen pro Person.</p>
 </div>
 </section>
 </div>
@@ -74,16 +76,20 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <div style="display: flex; flex-direction: column; gap: 26px; min-height: 0">
 <section class="sec">
 <h2 class="sh">METHODIK</h2>
-<div class="sb">
+<div class="sb" style="gap: 12px">
+<svg role="img" aria-label="Versuchsaufbau: CelebA, Personen mit mindestens 20 Fotos, Split nach Person: Training 1.983 Personen, Test 1.000 Personen mit 9.964 Fotos. Training mit N = 2, 5, 10, 20 verschachtelten Fotos pro Person, Cross-Entropy oder ArcFace, je 3 Seeds, 36 Läufe. Gemessen mit Top-1 und Top-5 an unbekannten Personen." viewBox="-2 -2 926 236" style="display: block; width: 100%; height: auto; font-family: Inter, sans-serif"><defs><marker id="pf" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3e2333"/></marker></defs><rect x="0" y="0" width="196" height="98" rx="12" fill="#f6f2f4" stroke="#7a4a63" stroke-width="2.5"/><text x="98.0" y="29" text-anchor="middle" font-size="23" font-weight="700" fill="#3e2333">CelebA [2]</text><text x="98.0" y="57" text-anchor="middle" font-size="21" font-weight="400" fill="#3e2333">Personen mit</text><text x="98.0" y="85" text-anchor="middle" font-size="21" font-weight="400" fill="#3e2333">≥ 20 Fotos</text><rect x="232" y="0" width="166" height="98" rx="12" fill="#f6f2f4" stroke="#7a4a63" stroke-width="2.5"/><text x="315.0" y="43" text-anchor="middle" font-size="23" font-weight="700" fill="#3e2333">Split nach</text><text x="315.0" y="71" text-anchor="middle" font-size="23" font-weight="700" fill="#3e2333">Person</text><rect x="434" y="0" width="204" height="98" rx="12" fill="#f3f6ef" stroke="#98a77a" stroke-width="2.5"/><text x="536.0" y="43" text-anchor="middle" font-size="23" font-weight="700" fill="#3e2333">Training</text><text x="536.0" y="71" text-anchor="middle" font-size="21" font-weight="400" fill="#3e2333">1.983 Personen</text><rect x="674" y="0" width="248" height="98" rx="12" fill="#f3f6ef" stroke="#98a77a" stroke-width="2.5"/><text x="798.0" y="29" text-anchor="middle" font-size="23" font-weight="700" fill="#3e2333">N = 2, 5, 10, 20</text><text x="798.0" y="57" text-anchor="middle" font-size="21" font-weight="400" fill="#3e2333">Fotos pro Person</text><text x="798.0" y="85" text-anchor="middle" font-size="21" font-weight="400" fill="#3e2333">(verschachtelt)</text><rect x="674" y="134" width="248" height="98" rx="12" fill="#f3f6ef" stroke="#98a77a" stroke-width="2.5"/><text x="798.0" y="163" text-anchor="middle" font-size="23" font-weight="700" fill="#3e2333">Cross-Entropy</text><text x="798.0" y="191" text-anchor="middle" font-size="23" font-weight="700" fill="#3e2333">oder ArcFace</text><text x="798.0" y="219" text-anchor="middle" font-size="21" font-weight="400" fill="#3e2333">je 3 Seeds</text><rect x="434" y="134" width="204" height="98" rx="12" fill="#f3f6ef" stroke="#98a77a" stroke-width="2.5"/><text x="536.0" y="163" text-anchor="middle" font-size="23" font-weight="700" fill="#3e2333">36 Läufe</text><text x="536.0" y="191" text-anchor="middle" font-size="21" font-weight="400" fill="#3e2333">24 gleiche Einst.,</text><text x="536.0" y="219" text-anchor="middle" font-size="21" font-weight="400" fill="#3e2333">12 eigene Einst.</text><rect x="0" y="134" width="398" height="98" rx="12" fill="#7a4a63" stroke="#7a4a63" stroke-width="2.5"/><text x="199.0" y="163" text-anchor="middle" font-size="23" font-weight="700" fill="#ffffff">Top-1 / Top-5</text><text x="199.0" y="191" text-anchor="middle" font-size="21" font-weight="400" fill="#ffffff">an 1.000 unbekannten Personen</text><text x="199.0" y="219" text-anchor="middle" font-size="21" font-weight="400" fill="#ffffff">(9.964 Fotos)</text><line x1="199" y1="49" x2="228" y2="49" stroke="#3e2333" stroke-width="3" marker-end="url(#pf)"/><line x1="401" y1="49" x2="430" y2="49" stroke="#3e2333" stroke-width="3" marker-end="url(#pf)"/><line x1="641" y1="49" x2="670" y2="49" stroke="#3e2333" stroke-width="3" marker-end="url(#pf)"/><line x1="798" y1="101" x2="798" y2="130" stroke="#3e2333" stroke-width="3" marker-end="url(#pf)"/><line x1="671" y1="183" x2="642" y2="183" stroke="#3e2333" stroke-width="3" marker-end="url(#pf)"/><line x1="431" y1="183" x2="402" y2="183" stroke="#3e2333" stroke-width="3" marker-end="url(#pf)"/><line x1="315" y1="101" x2="315" y2="130" stroke="#3e2333" stroke-width="3" marker-end="url(#pf)"/><text x="330" y="123" font-size="21" font-weight="600" fill="#3e2333">Test</text></svg>
 <ul>
-<li>CelebA [2], <b>getrennt nach Personen</b>: Die 1.000 Testpersonen (9.964 Fotos) kommen im Training nie vor.</li>
-<li>N = 2, 5, 10, 20 Trainingsfotos pro Person, je <b>3 Seeds</b>. Nur der Loss ändert sich.</li>
-<li>Maß: <b>Top-1</b> und Top-5 beim Wiederfinden einer Person.</li>
-<li><b>Hypothese:</b> ArcFace liefert vor allem bei wenigen Fotos bessere Embeddings.</li>
+<li>Beide Losses nutzen <b>Softmax</b>, nur die Logits sind anders:</li>
 </ul>
-<div style="border-radius: 12px; background: #f3f6ef; border: 2px solid #98a77a; padding: 16px 20px; text-align: center; font-size: 30px">ArcFace [1]: <i>s</i> · cos(<i>θ<sub>y</sub></i> + <i>m</i>) statt cos(<i>θ<sub>y</sub></i>),  <i>s</i> = 64,  <i>m</i> = 0,5</div>
-<img src="./figures/arcface_margin.png" alt="Skizze: links Cross-Entropy mit Grenze in der Mitte zwischen W1 und W2, rechts ArcFace mit Winkelabstand m an der Grenze, die Punkte liegen enger um ihren Mittelpunkt" style="width: 85%; height: auto; display: block; margin: 0 auto">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+<div style="border-radius: 12px; background: #f6f2f4; border: 2px solid #9a8f95; padding: 8px 6px; text-align: center; font-size: 24px; line-height: 1.3"><b style="font-size: 26px">Cross-Entropy</b><br>(Softmax ohne Margin)<br><i>w<sub>j</sub></i> · <i>x</i> + <i>b<sub>j</sub></i></div>
+<div style="border-radius: 12px; background: #f3f6ef; border: 2px solid #98a77a; padding: 8px 6px; text-align: center; font-size: 24px; line-height: 1.3"><b style="font-size: 26px">ArcFace [1]</b><br>(Cross-Entropy mit Winkel-Margin)<br><i>s</i> · cos(<i>θ<sub>y</sub></i> + <i>m</i>),  <i>s</i> = 64,  <i>m</i> = 0,5</div>
+</div>
+<img src="./figures/arcface_margin.png" alt="Skizze: links Cross-Entropy mit Grenze in der Mitte zwischen W1 und W2, rechts ArcFace mit Winkelabstand m an der Grenze, die Punkte liegen enger um ihren Mittelpunkt" style="width: 85%; height: auto; display: block; margin: -40px auto 0; clip-path: inset(40px 0 0 0)">
 <p class="cap">Abbildung 3: Die Margin <i>m</i> zwingt Fotos derselben Person näher zusammen.</p>
+<ul>
+<li><b>Hypothese:</b> ArcFace ist vor allem bei wenigen Fotos besser.</li>
+</ul>
 </div>
 </section>
 <section class="sec" style="flex: 1">
@@ -101,7 +107,7 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <div style="display: flex; gap: 6px; align-items: end; justify-content: center"><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px">63,8</span><div style="position: relative; width: 54px; height: 204px; background: #9a8f95"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -2.4px; width: 16px; height: 4.8px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px">64,4</span><div style="position: relative; width: 54px; height: 206px; background: #98a77a"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -0.9px; width: 16px; height: 1.8px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px; font-weight: 700; color: #7a4a63">66,8</span><div style="position: relative; width: 54px; height: 214px; background: #7a4a63"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -0.4px; width: 16px; height: 0.8px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div></div>
 </div>
 <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; text-align: center; font-size: 26px; font-weight: 600"><span>N = 2</span><span>N = 5</span><span>N = 10</span><span>N = 20</span></div>
-<p class="cap">Abbildung 4: Top-1 (%) auf 1.000 neuen Testpersonen, Mittel ± Standardabweichung (3 Seeds). Top-5 bei N&nbsp;=&nbsp;20: 80,2 / 79,8 / 81,4&nbsp;%. ImageNet ohne Training: 12,2&nbsp;%.</p>
+<p class="cap">Abbildung 4: Top-1 (%), Mittel ± Standardabweichung (3 Seeds). Top-5 bei N&nbsp;=&nbsp;20: 80,2 / 79,8 / 81,4&nbsp;%. ImageNet ohne Training: 12,2&nbsp;%.</p>
 <ul>
 <li><b>Hypothese nicht bestätigt:</b> Mit gleichen Einstellungen sind die Top-1-Unterschiede klein (unter 2 Prozentpunkte) und meist innerhalb der Streuung der Seeds; bei Top-5 ist Cross-Entropy bei N&nbsp;=&nbsp;5 und 10 sogar besser.</li>
 <li>Mit eigenen Einstellungen ist ArcFace bei 2 bis 10 Fotos schlechter, nur bei <b>20 Fotos besser</b>.</li>
@@ -120,15 +126,15 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 </div>
 <p class="cap">Abbildung 5: Demo mit Beispielfoto [9], fertiges Modell [4]: Zwilling ist Millie Bobby Brown (50&nbsp;%), knapp vor Platz 2 (48&nbsp;%). Promi-Foto frei lizenziert [10].</p>
 <ul>
-<li>Vergleich mit <b>119 bekannten Promis</b> (Pins [7], LFW [3]).</li>
+<li>Web-Demo (Gradio) mit <b>119 bekannten Promis</b> [3, 7].</li>
 <li><b>%-Skala:</b> 0 % = wie zwei Fremde, 100 % = wie zwei Fotos derselben Person.</li>
 </ul>
 <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
-<div style="border-radius: 12px; background: #f6f2f4; padding: 8px 20px"><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 50px; line-height: 1">97,1 %</div><div style="font-size: 24px; color: #6e5563">Top-1 auf 589 Promi-Fotos<br>fertiges Modell (VGGFace2 [4])</div></div>
-<div style="border-radius: 12px; background: #f3f6ef; padding: 8px 20px"><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 50px; line-height: 1; color: #7a4a63">59,8 %</div><div style="font-size: 24px; color: #6e5563">Top-1 auf 589 Promi-Fotos<br>(unser Modell: ArcFace, N&nbsp;=&nbsp;20)</div></div>
+<div style="border-radius: 12px; background: #f6f2f4; padding: 8px 20px"><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 50px; line-height: 1">97,1 %</div><div style="font-size: 24px; color: #6e5563">Top-1 auf 589 Promi-Fotos<br>fertiges Modell: Softmax-Loss auf<br>VGGFace2 [4], kein Triplet-Loss [11]</div></div>
+<div style="border-radius: 12px; background: #f3f6ef; padding: 8px 20px"><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 50px; line-height: 1; color: #7a4a63">59,8 %</div><div style="font-size: 24px; color: #6e5563">unser Modell, gleiche 589 Fotos<br>ArcFace, gleiche Einst., N&nbsp;=&nbsp;20,<br>Seed 42 (CelebA-Test: 64,4&nbsp;%)</div></div>
 </div>
 <ul>
-<li><b>Umgesetzt:</b> 36 Trainingsläufe, Web-Demo (Gradio), Tests.</li>
+<li>Unser bestes Modell (66,8&nbsp;%) ist ein ArcFace-Modell; dass ArcFace allgemein besser ist, zeigen unsere Daten nicht.</li>
 </ul>
 </div>
 </section>
@@ -136,9 +142,9 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <h2 class="sh">DISKUSSION &amp; AUSBLICK</h2>
 <div class="sb">
 <ul>
-<li><b>Vermutung</b> (ArcFace, beide Varianten): <i>s</i>&nbsp;=&nbsp;64 und <i>m</i>&nbsp;=&nbsp;0,5 stammen aus Arbeiten mit vielen Fotos pro Person [1]; bei 2–5 Fotos ist die Margin vielleicht zu streng.</li>
+<li><b>Vermutung:</b> <i>s</i> und <i>m</i> stammen aus Arbeiten mit vielen Fotos pro Person [1]; bei 2–5 Fotos ist die Margin vielleicht zu streng.</li>
 <li><b>Männer/Frauen</b> (Cross-Entropy, N&nbsp;=&nbsp;20): 71,5&nbsp;% vs. 59,0&nbsp;%.</li>
-<li><b>Hubness – ein Promi für alle?</b> (ArcFace, N&nbsp;=&nbsp;20): Jeder Promi ist mal Zwilling, der häufigste bei 4,6&nbsp;% von 4.066 LFW-Gesichtern (fair: 0,8&nbsp;%), Gini 0,47 (Zufall: 0,10): ungleicher als Zufall, kein Dauer-Zwilling.</li>
+<li><b>Hubness – ein Promi für alle?</b> (ArcFace, N&nbsp;=&nbsp;20): Der häufigste Zwilling kommt bei 4,6&nbsp;% von 4.066 LFW-Gesichtern (fair: 0,8&nbsp;%), Gini 0,47 (Zufall: 0,10): kein Dauer-Zwilling.</li>
 <li><b>Grenzen:</b> 3 Seeds, Cross-Entropy nicht getunt, kleine Galerie.</li>
 <li><b>Ausblick:</b> kleinere Margin, Cross-Entropy tunen, mehr Seeds.</li>
 </ul>
@@ -163,7 +169,7 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 </div>
 <p style="margin: 0">[9] Bea Phi, Wikimedia Commons, CC BY-SA 4.0.</p>
 <p style="margin: 0">[10] L. Koruwakankanamge, Wikimedia Commons, CC BY 4.0.</p>
-<p style="margin: 0">Volle Angaben und KI-Nutzung im Paper.</p>
+<p style="margin: 0">[11] D. Sandberg, facenet-Wiki, GitHub. Volle Angaben und KI-Nutzung im Paper.</p>
 </div>
 </section>
 </div>

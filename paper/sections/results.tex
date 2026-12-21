@@ -9,7 +9,7 @@
 
 Table~\ref{tab:lookalike-test} and Figure~\ref{fig:lookalike-test} show Top-1 on the 1{,}000 test people.
 Without training on faces, the ImageNet network reaches 12.2\,\% Top-1 and 22.6\,\% Top-5.
-All trained models are better and improve strongly with more photos per person: from 15 to 17\,\% with $N = 2$ to 64 to 67\,\% with $N = 20$.
+All trained models are better and improve strongly with more photos per person.
 
 \begin{table}[t]
   \centering
@@ -44,7 +44,6 @@ Our hypothesis is not supported: ArcFace is not clearly better with few photos, 
 Figure~\ref{fig:lookalike-curves} shows why the same settings may not suit ArcFace.
 With $N = 20$, ArcFace reaches its best validation Top-1 at epoch 8 (72.7\,\%) and then slowly loses 2 points until epoch 20, while cross-entropy is best at the last epoch (70.1\,\%).
 Because the last epoch counts, this costs ArcFace more than cross-entropy.
-With $N = 2$ both curves are flat after about epoch 10.
 
 \begin{figure}[t]
   \centering
@@ -62,9 +61,10 @@ Cross-entropy was not tuned, so this comparison favors ArcFace slightly.
 \paragraph{Errors by face attribute.}
 Using five CelebA attributes, we compared Top-1 of test photos with and without each attribute.
 Blurry photos are the hardest for every $N$ ($-7.5$ points with $N = 2$ and $-23.6$ with $N = 20$, cross-entropy).
-Photos of men are found 6 to 16 points more often than photos of women.
-ArcFace shows the same pattern.
+Photos of men are found more often than photos of women (Section~\ref{sec:lookalike-discussion}).
 
 \paragraph{Demo check.}
-On 589 photos of the 119 celebrities that are not in the gallery, the ready-made model finds the right person in 97.1\,\% of cases, our model (ArcFace, $N = 20$) in 59.8\,\% (Top-1).
+On 589 photos of the 119 celebrities that are not in the gallery, the ready-made model finds the right person in 97.1\,\% of cases, our model in 59.8\,\% (Top-1).
 These photos come from the same sources as the gallery, some from the same photo shoot, so both values may be higher than for real visitors.
+Our demo model is ArcFace with the same settings as cross-entropy ($N = 20$, seed 42, 64.4\,\% Top-1 on the test people).
+Our best model is also an ArcFace model (own settings, 66.8\,\%), but our data do not show that ArcFace is better in general.
