@@ -1,70 +1,69 @@
 % Results (#88). Numbers: results/tables/summary.csv, results/tables/summary_arcface_own.csv,
 % results/tables/error_analysis.csv, results/baseline_imagenet.txt and docs/decisions.md.
-% Figures: python -m whoisit.plot --split test --tuned results/tables/summary_arcface_own.csv --paper --out paper/figures/results_test.pdf
-%          python -m whoisit.plot_curves --n 20 --out paper/figures/val_curves_n20.pdf
+% Figures: python -m whoisit.plot --split test --tuned results/tables/summary_arcface_own.csv --paper --german --out paper/figures/results_test.pdf
+%          python -m whoisit.plot_curves --n 20 --german --out paper/figures/val_curves_n20.pdf
 % AI help: the whole section was drafted with AI help (Claude) from these files,
 % then checked by us against the tables.
-\section{Results \& Evaluation}
+% German translation (#148) with AI help (Claude) from the English version; checked by us.
+\section{Ergebnisse \& Auswertung}
 \label{sec:lookalike-results}
 
-Table~\ref{tab:lookalike-test} and Figure~\ref{fig:lookalike-test} show Top-1 on the 1{,}000 test people.
-Without training on faces, the ImageNet network reaches 12.2\,\% Top-1 and 22.6\,\% Top-5.
-All trained models are better and improve strongly with more photos per person.
+Tabelle~\ref{tab:lookalike-test} und Abbildung~\ref{fig:lookalike-test} zeigen Top-1 auf den 1.000 Testpersonen.
+Ohne Training auf Gesichtern erreicht das ImageNet-Netz 12,2\,\% Top-1 und 22,6\,\% Top-5; alle trainierten Modelle sind besser, mit mehr Fotos deutlich.
 
 \begin{table}[t]
   \centering
   \small
-  \caption{Top-1 (\%) on the test people: mean of 3 seeds, lowest to highest seed in brackets. CE: cross-entropy. AF: ArcFace with the same settings as CE. AF own: ArcFace with its own settings (10 epochs).}
+  \caption{Top-1 (\%) auf den Testpersonen: Mittel über 3 Seeds, niedrigster bis höchster Seed in Klammern. CE: Cross-Entropy. AF: ArcFace mit denselben Einstellungen wie CE. AF eigen: ArcFace mit eigenen Einstellungen (10 Epochen).}
   \label{tab:lookalike-test}
   \setlength{\tabcolsep}{4pt}
   \begin{tabular}{rccc}\toprule
-    $N$ & CE & AF & AF own \\ \midrule
-    2  & 16.0 {\scriptsize (15.7--16.2)} & 16.6 {\scriptsize (16.4--16.8)} & 14.6 {\scriptsize (14.4--14.9)} \\
-    5  & 30.0 {\scriptsize (28.7--31.3)} & 28.3 {\scriptsize (27.2--29.1)} & 25.3 {\scriptsize (24.7--25.9)} \\
-    10 & 48.5 {\scriptsize (47.8--49.8)} & 49.1 {\scriptsize (48.7--49.4)} & 46.5 {\scriptsize (45.7--47.1)} \\
-    20 & 63.8 {\scriptsize (63.1--64.6)} & 64.4 {\scriptsize (64.1--64.7)} & 66.8 {\scriptsize (66.7--67.0)} \\ \bottomrule
+    $N$ & CE & AF & AF eigen \\ \midrule
+    2  & 16,0 {\scriptsize (15,7--16,2)} & 16,6 {\scriptsize (16,4--16,8)} & 14,6 {\scriptsize (14,4--14,9)} \\
+    5  & 30,0 {\scriptsize (28,7--31,3)} & 28,3 {\scriptsize (27,2--29,1)} & 25,3 {\scriptsize (24,7--25,9)} \\
+    10 & 48,5 {\scriptsize (47,8--49,8)} & 49,1 {\scriptsize (48,7--49,4)} & 46,5 {\scriptsize (45,7--47,1)} \\
+    20 & 63,8 {\scriptsize (63,1--64,6)} & 64,4 {\scriptsize (64,1--64,7)} & 66,8 {\scriptsize (66,7--67,0)} \\ \bottomrule
   \end{tabular}
 \end{table}
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\columnwidth]{\subfix{figures/results_test.pdf}}
-  \caption{Top-1 on the test people against the number of training photos per person. Line: mean of 3 seeds; band: lowest to highest seed.}
+  \includegraphics[width=0.92\columnwidth]{\subfix{figures/results_test.pdf}}
+  \caption{Top-1 auf den Testpersonen über der Zahl der Trainingsfotos pro Person. Linie: Mittel über 3 Seeds; Band: niedrigster bis höchster Seed.}
   \label{fig:lookalike-test}
 \end{figure}
 
-\paragraph{Same settings for both losses.}
-ArcFace minus cross-entropy is $+0.5$, $-1.7$, $+0.6$ and $+0.6$ points in Top-1 for $N = 2, 5, 10, 20$.
-Most of these differences are smaller than the spread over the seeds.
-Only with $N = 2$ are all ArcFace seeds above all cross-entropy seeds, and only by about half a point.
-In Top-5 the differences are $+0.1$, $-4.0$, $-1.6$ and $-0.4$ points; only for $N = 5$ and $10$ do the seed ranges not overlap, and there cross-entropy is better.
-Our hypothesis is not supported: ArcFace is not clearly better with few photos, and the gap does not shrink with more photos.
+\paragraph{Gleiche Einstellungen für beide Verlustfunktionen.}
+ArcFace minus Cross-Entropy ergibt $+0{,}5$, $-1{,}7$, $+0{,}6$ und $+0{,}6$ Punkte Top-1 für $N = 2$, $5$, $10$ und $20$.
+Die meisten dieser Unterschiede sind kleiner als die Streuung über die Seeds.
+Nur bei $N = 2$ liegen alle ArcFace-Seeds über allen Cross-Entropy-Seeds, um etwa einen halben Punkt.
+Bei Top-5 sind die Unterschiede $+0{,}1$, $-4{,}0$, $-1{,}6$ und $-0{,}4$ Punkte; nur für $N = 5$ und $10$ überlappen die Seed-Bereiche nicht, und dort ist Cross-Entropy besser.
+Unsere Hypothese wird nicht gestützt: ArcFace ist bei wenigen Fotos nicht klar besser, und der Abstand schrumpft mit mehr Fotos nicht.
 
-\paragraph{Validation curves.}
-Figure~\ref{fig:lookalike-curves} shows why the same settings may not suit ArcFace.
-With $N = 20$, ArcFace reaches its best validation Top-1 at epoch 8 (72.7\,\%) and then slowly loses 2 points until epoch 20, while cross-entropy is best at the last epoch (70.1\,\%).
-Because the last epoch counts, this costs ArcFace more than cross-entropy.
+\paragraph{Validierungskurven.}
+Abbildung~\ref{fig:lookalike-curves} zeigt, warum die gleichen Einstellungen für ArcFace nicht passen könnten.
+Bei $N = 20$ erreicht ArcFace sein bestes Validierungs-Top-1 in Epoche 8 (72,7\,\%) und verliert danach bis Epoche 20 langsam 2 Punkte, während Cross-Entropy in der letzten Epoche am besten ist (70,1\,\%).
+Weil die letzte Epoche zählt, kostet das ArcFace mehr.
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=0.85\columnwidth]{\subfix{figures/val_curves_n20.pdf}}
-  \caption{Top-1 on the validation people per epoch for $N = 20$, with the best epoch of the mean line marked.}
+  \includegraphics[width=0.65\columnwidth]{\subfix{figures/val_curves_n20.pdf}}
+  \caption{Top-1 auf den Validierungspersonen pro Epoche für $N = 20$, mit markierter bester Epoche der Mittelwertlinie.}
   \label{fig:lookalike-curves}
 \end{figure}
 
-\paragraph{ArcFace with its own settings.}
-With 10 instead of 20 epochs, ArcFace is worse than cross-entropy with few photos ($-1.4$, $-4.6$ and $-2.1$ points for $N = 2, 5, 10$) and better with many ($+3.0$ points for $N = 20$, 66.8\,\% against 63.8\,\%).
-For every $N$ the seed ranges of the two do not overlap.
-Top-5 shows the same pattern (81.4\,\% against 80.2\,\% for $N = 20$).
-Cross-entropy was not tuned, so this comparison favors ArcFace slightly.
+\paragraph{ArcFace mit eigenen Einstellungen.}
+Mit 10 statt 20 Epochen ist ArcFace bei wenigen Fotos schlechter als Cross-Entropy ($-1{,}4$, $-4{,}6$ und $-2{,}1$ Punkte für $N = 2$, $5$ und $10$) und bei vielen besser ($+3{,}0$ Punkte für $N = 20$, 66,8\,\% gegen 63,8\,\%).
+Für jedes $N$ überlappen die Seed-Bereiche der beiden nicht.
+Top-5 zeigt dasselbe Muster (81,4\,\% gegen 80,2\,\% für $N = 20$).
+Cross-Entropy wurde nicht getunt, daher bevorzugt dieser Vergleich ArcFace leicht.
 
-\paragraph{Errors by face attribute.}
-Using five CelebA attributes, we compared Top-1 of test photos with and without each attribute.
-Blurry photos are the hardest for every $N$ ($-7.5$ points with $N = 2$ and $-23.6$ with $N = 20$, cross-entropy).
-Photos of men are found more often than photos of women (Section~\ref{sec:lookalike-discussion}).
+\paragraph{Fehler nach Gesichtsattributen.}
+Mit fünf CelebA-Attributen haben wir Top-1 von Testfotos mit und ohne jedes Attribut verglichen.
+Unscharfe Fotos sind für jedes $N$ am schwersten ($-7{,}5$ Punkte bei $N = 2$ und $-23{,}6$ bei $N = 20$, Cross-Entropy).
+Fotos von Männern werden öfter gefunden als Fotos von Frauen (Abschnitt~\ref{sec:lookalike-discussion}).
 
-\paragraph{Demo check.}
-On 589 photos of the 119 celebrities that are not in the gallery, the ready-made model finds the right person in 97.1\,\% of cases, our model in 59.8\,\% (Top-1).
-These photos come from the same sources as the gallery, some from the same photo shoot, so both values may be higher than for real visitors.
-Our demo model is ArcFace with the same settings as cross-entropy ($N = 20$, seed 42, 64.4\,\% Top-1 on the test people).
-Our best model is also an ArcFace model (own settings, 66.8\,\%), but our data do not show that ArcFace is better in general.
+\paragraph{Demo-Check.}
+Auf 589 Fotos der 119 Promis, die nicht in der Galerie sind, findet das fertige Modell in 97,1\,\% der Fälle die richtige Person, unser Modell in 59,8\,\% (Top-1).
+Diese Fotos stammen aus denselben Quellen wie die Galerie, manche aus demselben Fotoshooting, daher könnten beide Werte höher sein als bei echten Gästen.
+Unser Demo-Modell ist ArcFace mit denselben Einstellungen wie Cross-Entropy ($N = 20$, Seed 42, 64,4\,\% Top-1 auf den Testpersonen); dass ArcFace allgemein besser ist, zeigen unsere Daten nicht.

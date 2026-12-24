@@ -3,37 +3,32 @@
 % "Do look-alikes share more attributes than random people?").
 % AI help: the whole section was drafted with AI help (Claude) from these sources,
 % then checked by us against the tables.
-\section{Discussion \& Limitations}
+% German translation (#148) with AI help (Claude) from the English version; checked by us.
+\section{Diskussion \& Grenzen}
 \label{sec:lookalike-discussion}
 
-\paragraph{Why ArcFace did not help with few photos.}
-With its own settings, ArcFace helped only with 20 photos, the opposite of what we expected.
-One possible explanation, which we did not test, is that the weight of each person in the ArcFace head is learned from only 2 to 10 photos, and the margin pushes the network to separate exactly these photos.
-The validation curves fit this: ArcFace reaches its best epoch earlier and then gets worse, while cross-entropy keeps improving.
+\paragraph{Warum ArcFace bei wenigen Fotos nicht half.}
+Mit eigenen Einstellungen half ArcFace nur bei 20 Fotos, also umgekehrt zu unserer Erwartung.
+Eine mögliche Erklärung, die wir nicht getestet haben: Das Gewicht jeder Person im ArcFace-Kopf wird aus nur 2 bis 10 Fotos gelernt, und die Margin drängt das Netz, genau diese Fotos zu trennen.
+Die Validierungskurven passen dazu: ArcFace erreicht seine beste Epoche früher und wird danach schlechter, während Cross-Entropy sich weiter verbessert.
 
-\paragraph{Threats to validity.}
-Cross-entropy was not tuned like ArcFace, so the gain with $N = 20$ may be smaller with a fair tuning budget.
-We used one dataset, one small network and about 2{,}000 training people, far fewer than in the ArcFace paper, and three seeds per setting.
-CelebA shows celebrities in mostly professional photos, so the numbers may not transfer to webcam photos.
+\paragraph{Grenzen der Aussagekraft.}
+Cross-Entropy wurde nicht wie ArcFace getunt, daher könnte der Vorteil bei $N = 20$ mit gleichem Tuning-Budget kleiner ausfallen.
+Wir nutzten einen Datensatz, ein kleines Netz und etwa 2.000 Trainingspersonen, weit weniger als im ArcFace-Paper, und drei Seeds pro Einstellung.
+CelebA zeigt meist professionelle Promi-Fotos; für Webcam-Fotos gelten die Zahlen womöglich nicht.
 
 \paragraph{Bias.}
-Both losses find photos of men about 6 to 16 points more often than photos of women.
-In the demo, women may therefore get less fitting look-alikes.
-We only describe this gap; we did not try to reduce it.
+Beide Verlustfunktionen finden Fotos von Männern etwa 6 bis 16 Punkte öfter als Fotos von Frauen.
+In der Demo bekommen Frauen daher womöglich weniger passende Doppelgänger; verringert haben wir diese Lücke nicht.
 
-\paragraph{Does everyone get the same twin?}
-For the demo we used 4{,}066 LFW people who are in no gallery as visitors.
-Every one of the 119 celebrities in the demo gallery is the twin at least once.
-With our model (ArcFace, $N = 20$), the most common twin comes up for 4.6\,\% of the visitors, more than five times the fair share of 0.8\,\%.
-The Gini value of the counts is 0.47 (random: 0.10), so the twins are clearly more uneven than chance, but no single face is the twin for everybody~\autocite{radovanovic2010hubs}.
-These visitors are mostly men and politicians, unlike the guests of the KI-Con.
+\paragraph{Bekommt jeder denselben Zwilling?}
+Als Gäste nutzten wir 4.066 LFW-Personen außerhalb der Galerie; jeder der 119 Promis ist mindestens einmal der Zwilling.
+Mit unserem Modell (ArcFace, $N = 20$) kommt der häufigste Zwilling bei 4,6\,\% der Gäste vor, mehr als das Fünffache des gleichmäßigen Anteils von 0,8\,\%.
+Die Zwillinge sind also ungleich verteilt, aber kein einzelnes Gesicht ist der Zwilling für alle~\autocite{radovanovic2010hubs}.
 
-\paragraph{Do the twins look alike?}
-The twin of a test photo is the most similar photo of another test person.
-Does it share more of the 40 CelebA attributes than a random person?
-A random other person shares 73.0\,\% of the attributes, the twin 80.3 to 82.5\,\%, in every run.
-About half of this gain is the sex: against a random person of the same sex (77.2\,\%) the twin is still 3.1 to 5.4 points ahead, mostly in hair (bangs, hair color) and face (cheekbones).
-Some attributes, such as smiling, describe the photo and not the face, so part of this gain may come from similar photos.
+\paragraph{Sehen sich die Zwillinge ähnlich?}
+Der Zwilling eines Testfotos, das ähnlichste Foto einer anderen Testperson, teilt in jedem Lauf 80,3 bis 82,5\,\% der 40 CelebA-Attribute, eine zufällige Person nur 73,0\,\%.
+Etwa die Hälfte davon ist das Geschlecht: Gegenüber einer zufälligen Person desselben Geschlechts (77,2\,\%) liegt der Zwilling noch 3,1 bis 5,4 Punkte vorn, vor allem bei Pony, Haarfarbe und Wangenknochen.
 
-\paragraph{Privacy.}
-We show no CelebA photos outside our team, the demo runs only on our laptop, and webcam photos are not stored in the repository.
+\paragraph{Datenschutz.}
+CelebA-Fotos zeigen wir nur im Team, die Demo läuft nur auf unserem Laptop, Webcam-Fotos speichern wir nicht.

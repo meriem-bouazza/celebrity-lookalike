@@ -1,60 +1,57 @@
 % Method (#88). Numbers: docs/decisions.md, results/baseline_imagenet.txt, src/whoisit/.
 % AI help: the whole section was drafted with AI help (Claude) from docs/decisions.md
 % and the code, then checked by us against results/ and the code.
-\section{Method}
+% German translation (#148) with AI help (Claude) from the English version; checked by us.
+\section{Methode}
 \label{sec:lookalike-method}
 
-\paragraph{Data and split by person.}
-We train and test on CelebA~\autocite{liu2015celeba}.
-We only use people with at least 20 photos (6{,}348 of 10{,}177) and split them once, with seed 42, into 2{,}000 training, 500 validation and 1{,}000 test people.
-Nobody is in two groups, so the test people are never seen in training.
-For each training person we draw the training photos once.
-The $N = 2$ photos are part of the $N = 5$ photos, and so on up to $N = 20$, so only the number of photos changes between the settings.
-After alignment, 1{,}983 training people still have 20 photos; we use these same people for every $N$ (3{,}966 to 39{,}660 photos).
-Each validation and test person has up to 10 photos (4{,}988 validation and 9{,}964 test photos).
+\paragraph{Daten und Aufteilung nach Person.}
+Wir trainieren und testen auf CelebA~\autocite{liu2015celeba}.
+Wir nutzen nur Personen mit mindestens 20 Fotos (6.348 von 10.177) und teilen sie einmal, mit Seed 42, in 2.000 Trainings-, 500 Validierungs- und 1.000 Testpersonen auf.
+Niemand ist in zwei Gruppen.
+Die Fotos für $N = 2$ sind Teil der Fotos für $N = 5$ und so weiter bis $N = 20$, sodass sich zwischen den Einstellungen nur die Zahl der Fotos ändert.
+Nach der Ausrichtung haben noch 1.983 Trainingspersonen 20 Fotos; diese Personen nutzen wir für jedes $N$ (3.966 bis 39.660 Fotos).
+Jede Validierungs- und Testperson hat bis zu 10 Fotos (4.988 Validierungs- und 9.964 Testfotos).
 
-\paragraph{Alignment.}
-All photos are aligned with MTCNN~\autocite{zhang2016mtcnn} (minimum confidence 0.9): it finds the face and five points (eyes, nose, mouth corners), and we warp the face onto a fixed template of $112 \times 112$ pixels.
-CelebA photos are already cropped; we align them anyway, so that training, test and webcam photos look the same.
-MTCNN found a face in 99.7\,\% of the 61{,}990 CelebA photos we use; photos without a face are left out.
+\paragraph{Ausrichtung.}
+Alle Fotos werden mit MTCNN~\autocite{zhang2016mtcnn} ausgerichtet (Mindestkonfidenz 0,9): Es findet das Gesicht und fünf Punkte (Augen, Nase, Mundwinkel), und wir verzerren das Gesicht auf eine feste Vorlage von $112 \times 112$ Pixeln.
+CelebA-Fotos sind schon zugeschnitten; wir richten sie trotzdem aus, damit Trainings-, Test- und Webcam-Fotos gleich aussehen.
+MTCNN fand in 99,7\,\% der 61.990 genutzten CelebA-Fotos ein Gesicht; Fotos ohne Gesicht lassen wir weg.
 
-\paragraph{Network.}
-We use a ResNet-18~\autocite{he2016resnet} with ImageNet weights.
-Its last layer is replaced by a linear layer with batch normalization that outputs the 512 numbers of the embedding.
-For training, a head on top of the embedding gives one score per training person.
-After training the head is dropped, and faces are compared with the cosine similarity of their embeddings.
+\paragraph{Netz.}
+Wir nutzen ein ResNet-18~\autocite{he2016resnet} mit ImageNet-Gewichten.
+Seine letzte Schicht wird durch eine lineare Schicht mit Batch-Normalisierung ersetzt, die die 512 Zahlen des Embeddings ausgibt.
+Für das Training gibt ein Kopf auf dem Embedding einen Score pro Trainingsperson aus.
+Nach dem Training wird der Kopf entfernt, und Gesichter werden über die Kosinus-Ähnlichkeit ihrer Embeddings verglichen.
 
-\paragraph{The two losses.}
-Both losses are cross-entropy on a softmax; only the scores (logits) differ.
-The cross-entropy head (CE without a margin) uses the raw outputs of a linear layer, one per person, without normalization or scale.
-The ArcFace head~\autocite{deng2019arcface} (CE with an angular margin) normalizes the embedding $x$ and the weight $w_j$ of each person $j$, so the score depends only on the angle $\theta_j$ between them.
-For the correct person $y$ it adds the margin $m$ to the angle:
+\paragraph{Die zwei Verlustfunktionen.}
+Beide Verlustfunktionen sind Cross-Entropy auf einer Softmax; nur die Scores (Logits) unterscheiden sich.
+Der Cross-Entropy-Kopf (CE ohne Margin) nutzt die rohen Ausgaben einer linearen Schicht, eine pro Person, ohne Normierung oder Skalierung.
+Der ArcFace-Kopf~\autocite{deng2019arcface} (CE mit Winkel-Margin) normiert das Embedding $x$ und das Gewicht $w_j$ jeder Person $j$, sodass der Score nur vom Winkel $\theta_j$ zwischen beiden abhängt.
+Für die richtige Person $y$ addiert er die Margin $m$ zum Winkel:
 \begin{equation}
   L = -\log \frac{e^{s\cos(\theta_y + m)}}{e^{s\cos(\theta_y + m)} + \sum_{j \neq y} e^{s\cos\theta_j}} .
   \label{eq:lookalike-arcface}
 \end{equation}
-We use the scale $s = 64$ and the margin $m = 0.5$ from the ArcFace paper.
-Everything else is the same for both losses: the network, the photos, and for the same seed also the order of the photos and the flips.
+Wir nutzen die Skalierung $s = 64$ und die Margin $m = 0{,}5$ aus dem ArcFace-Paper.
+Alles andere ist für beide Verlustfunktionen gleich: das Netz, die Fotos und bei gleichem Seed auch die Reihenfolge der Fotos und die Spiegelungen.
 
 \paragraph{Training.}
-We train with AdamW, a learning rate of 0.0003 that falls to 0 with a cosine schedule, and a batch size of 128.
-The only augmentation is a random flip from left to right.
-Every run trains for 20 epochs, and the model from the last epoch counts, not the best one.
-We chose these settings mainly with cross-entropy on the validation people.
-With 2 losses, 4 values of $N$ and 3 seeds (42, 43, 44) this gives 24 runs.
-They ran on one NVIDIA RTX 4070 Ti SUPER; a run with $N = 20$ takes about 15 minutes.
+Wir trainieren mit AdamW, einer Lernrate von 0,0003, die mit einem Kosinus-Schedule auf 0 fällt, und einer Batchgröße von 128.
+Die einzige Augmentierung ist eine zufällige Spiegelung von links nach rechts.
+Jeder Lauf trainiert 20 Epochen, und es zählt das Modell der letzten Epoche, nicht das beste.
+Diese Einstellungen haben wir vor allem mit Cross-Entropy auf den Validierungspersonen gewählt.
+Mit 2 Verlustfunktionen, 4 Werten für $N$ und 3 Seeds (42, 43, 44) ergibt das 24 Läufe.
 
-\paragraph{ArcFace with its own settings.}
-In the first comparison ArcFace got the settings that were chosen for cross-entropy.
-To make it fairer, we gave ArcFace its own settings in a second step.
-We wrote the rules down before any new run: four settings (10 or 20 epochs, margin 0.3 or 0.5), one run each with seed 42 for $N = 2$ and $N = 20$, judged on the validation people only.
-Settings at most 1 point below the best mean Top-1 count as equal, and among them the one with fewer epochs and then margin 0.5 wins.
-All four settings were within 0.9 points, so we chose 10 epochs with margin 0.5 and trained it for all $N$ and seeds.
+\paragraph{ArcFace mit eigenen Einstellungen.}
+Im ersten Vergleich bekam ArcFace die Einstellungen, die für Cross-Entropy gewählt wurden.
+Fairer ist ein zweiter Schritt mit eigenen Einstellungen für ArcFace, nach vorab festgelegten Regeln: vier Varianten (10 oder 20 Epochen, Margin 0,3 oder 0,5), je ein Lauf mit Seed 42 für $N = 2$ und $N = 20$, bewertet nur auf den Validierungspersonen.
+Varianten höchstens 1 Punkt unter dem besten mittleren Top-1 gelten als gleich, und unter ihnen gewinnt die mit weniger Epochen und dann die mit Margin 0,5.
+Alle vier Varianten lagen innerhalb von 0,9 Punkten, also wählten wir 10 Epochen mit Margin 0,5 und trainierten damit alle $N$ und Seeds.
 
-\paragraph{How we measure.}
-There is no correct answer for ``looks similar'', so we measure whether the embedding finds other photos of the same person.
-Every test photo is the query once, and all other test photos are the gallery.
-Top-1 is right if the most similar photo, by cosine similarity, shows the same person; Top-5 is right if one of the five most similar photos does.
-We report the mean over the three seeds and, as the spread, the lowest and the highest seed.
-As a baseline we use the ResNet-18 with ImageNet weights and no training on faces.
-Each final setting was evaluated once on the test people; all choices were made on the validation people.
+\paragraph{Wie wir messen.}
+Für „sieht ähnlich aus“ gibt es keine richtige Antwort, deshalb messen wir, ob das Embedding andere Fotos derselben Person findet: Jedes Testfoto ist einmal die Anfrage, alle anderen sind die Galerie.
+Top-1 ist richtig, wenn das ähnlichste Foto nach Kosinus-Ähnlichkeit dieselbe Person zeigt; Top-5 ist richtig, wenn eines der fünf ähnlichsten Fotos sie zeigt.
+Wir berichten den Mittelwert über die drei Seeds und als Streuung den niedrigsten und den höchsten Seed.
+Als Baseline dient das ResNet-18 mit ImageNet-Gewichten ohne Training auf Gesichtern.
+Jede finale Einstellung wurde einmal auf den Testpersonen ausgewertet; alle Entscheidungen fielen auf den Validierungspersonen.
