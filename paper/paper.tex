@@ -5,6 +5,20 @@
 % because the layout comes from ../../proceedings/main.tex. Metadata: metadata.tex.
 % The sections are in sections/, one file per section.
 \begin{refsection}[\subfix{references.bib}]
+% German paper (#148). The template loads only English babel and the build has no German
+% hyphenation patterns, so we set the German names here. The refsection environment is a group,
+% so these changes end with our paper and do not touch the other papers of the volume.
+\renewcommand{\figurename}{Abbildung}
+\renewcommand{\tablename}{Tabelle}
+\patchcmd{\PaperHeading}{Abstract.}{Zusammenfassung.}{}{}
+\patchcmd{\PaperHeading}{Keywords:}{Schl\"usselw\"orter:}{}{}
+\patchcmd{\PaperHeading}{Project repository}{Projekt-Repository}{}{}
+% English hyphenation splits German words wrongly; these exceptions only match German words.
+\hyphenation{glei-chen Ein-stel-lun-gen Trai-nings-per-so-nen Trai-nings-fo-tos Test-per-so-nen
+  Va-li-die-rungs-per-so-nen Va-li-die-rungs-kur-ven Ver-lust-funk-tion Ver-lust-funk-tio-nen
+  Ge-sichts-er-ken-nung Ge-sichts-mo-dell Ge-sichts-mo-del-le Ge-sichts-at-tri-bu-ten
+  Klas-sen-ge-wicht Klas-sen-ge-wich-te Klas-si-fi-ka-tion Klas-si-fi-ka-tor Strei-ung
+  Ein-stel-lung Er-geb-nis-se Ko-si-nus ArcFace Zwil-ling er-reicht Text-ent-wür-fe}
 \input{\subfix{metadata.tex}}
 \PaperHeading
 
@@ -15,6 +29,8 @@
 \input{\subfix{sections/discussion.tex}}
 \input{\subfix{sections/conclusion.tex}}
 
-\printbibliography[heading=subbibliography,title={References}]
+% DOIs left out to keep 4 pages in German; the URLs stay.
+\AtNextBibliography{\renewbibmacro*{doi+eprint+url}{\iftoggle{bbx:url}{\usebibmacro{url+urldate}}{}}}
+\printbibliography[heading=subbibliography,title={Literatur}]
 \end{refsection}
 \end{document}

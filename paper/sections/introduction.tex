@@ -1,29 +1,27 @@
 % Introduction (#90). Numbers: docs/decisions.md and results/tables/summary*.csv.
-\section{Introduction \& Motivation}
+% German translation (#148) with AI help (Claude) from the English version; checked by us.
+\section{Einleitung \& Motivation}
 \label{sec:lookalike-intro}
 
-Look-alike apps tell you which celebrity you resemble.
-We follow such trends on social media ourselves and wanted to know how they work.
-Behind them is face recognition, which often has only two or five photos of a person, not hundreds.
-Surveillance and law enforcement use the same technique, often with only one photo per person~\autocite{tan2006single}, and errors there can hit groups unequally: our models, too, find men more often than women.
+Lookalike-Apps zeigen, welchem Promi man ähnlich sieht; wir wollten wissen, wie sie funktionieren.
+Dahinter steckt Gesichtserkennung, die oft nur zwei oder fünf Fotos einer Person hat, nicht Hunderte.
+Überwachung und Strafverfolgung nutzen dieselbe Technik, oft mit nur einem Foto pro Person~\autocite{tan2006single}, und Fehler können dort Gruppen ungleich treffen: Auch unsere Modelle finden Männer öfter als Frauen.
 
-Modern face models do not learn the people directly.
-A neural network maps each face to an \emph{embedding}, here 512 numbers, in which photos of the same person are close and photos of different people are far apart.
-A new person can then be found with cosine similarity, without training again.
+Moderne Gesichtsmodelle lernen die Personen nicht direkt: Ein neuronales Netz bildet jedes Gesicht auf ein \emph{Embedding} ab, hier 512 Zahlen, in dem Fotos derselben Person nah beieinander und Fotos verschiedener Personen weit auseinander liegen.
+Eine neue Person lässt sich dann über die Kosinus-Ähnlichkeit finden, ohne neues Training.
 
-There are two common ways to train such an embedding.
-The first treats training as classification with a softmax layer and the cross-entropy loss, without a margin; the layer before the classifier is the embedding~\autocite{taigman2014deepface}.
-The second keeps softmax and cross-entropy but adds a margin, so that the photos of one person must lie clearly closer to their own class than to any other.
-ArcFace~\autocite{deng2019arcface}, a widely used loss of this kind, adds the margin to the angle between the embedding and the class weight.
-These losses were developed on large datasets.
+Ein solches Embedding wird meist auf zwei Wegen trainiert.
+Der erste ist Klassifikation mit Softmax und Cross-Entropy ohne Margin; die Schicht vor dem Klassifikator ist das Embedding~\autocite{taigman2014deepface}.
+Der zweite fügt eine Margin hinzu: Die Fotos einer Person müssen deutlich näher an ihrer eigenen Klasse liegen als an jeder anderen.
+ArcFace~\autocite{deng2019arcface} addiert die Margin zum Winkel zwischen Embedding und Klassengewicht; entwickelt wurde es auf großen Datensätzen.
 
-We ask: \emph{With few photos per person ($N = 2, 5, 10, 20$), does ArcFace give better face embeddings than cross-entropy?}
-We expected ArcFace to be better with few photos, with a smaller gap for more photos.
+Unsere Frage: \emph{Liefert ArcFace bei wenigen Fotos pro Person ($N = 2, 5, 10, 20$) bessere Gesichts-Embeddings als Cross-Entropy?}
+Wir erwarteten, dass ArcFace bei wenigen Fotos besser ist und der Abstand mit mehr Fotos kleiner wird.
 
-We fine-tune a ResNet-18~\autocite{he2016resnet} with ImageNet weights on CelebA~\autocite{liu2015celeba} faces aligned with MTCNN~\autocite{zhang2016mtcnn}.
-Both losses use the same network, data and settings, each with 3 seeds.
-Training, validation and test people are disjoint, and we measure Top-1 and Top-5 retrieval on 1{,}000 unseen test people.
+Wir feinjustieren ein ResNet-18~\autocite{he2016resnet} (ImageNet-Gewichte) auf mit MTCNN~\autocite{zhang2016mtcnn} ausgerichteten CelebA-Gesichtern~\autocite{liu2015celeba}.
+Beide Verlustfunktionen nutzen dasselbe Netz, dieselben Daten und Einstellungen, je mit 3 Seeds.
+Trainings-, Validierungs- und Testpersonen sind getrennt, und wir messen die Top-1- und Top-5-Suche auf 1.000 ungesehenen Testpersonen.
 
-With the same settings, the hypothesis is not supported; with its own settings, ArcFace is worse than cross-entropy for $N = 2$, $5$ and $10$ and better for $N = 20$ (Top-1 66.8\,\% against 63.8\,\%).
+Mit gleichen Einstellungen wird die Hypothese nicht gestützt; mit eigenen Einstellungen ist ArcFace für $N = 2$, $5$ und $10$ schlechter als Cross-Entropy und für $N = 20$ besser (Top-1 66,8\,\% gegen 63,8\,\%).
 
-We contribute a controlled comparison in which only the loss changes, an error analysis by face attributes, and code with a local demo that compares our model with a ready-made face model.
+Unser Beitrag: ein kontrollierter Vergleich, in dem sich nur die Verlustfunktion ändert, eine Fehleranalyse nach Gesichtsattributen und Code mit einer Demo, die unser Modell mit einem fertigen Gesichtsmodell vergleicht.
