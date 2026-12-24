@@ -17,22 +17,23 @@
 <style>
 body{margin:0}
 a{color:#7a4a63}a:hover{color:#3e2333}
-.sec{background:#ffffff;border:2px solid #e2d6dc;border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
-.sh{margin:0;background:#7a4a63;color:#ffffff;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:44px;letter-spacing:1px;padding:14px 32px}
-.sb{padding:20px 32px 22px;display:flex;flex-direction:column;gap:16px;font-size:30px;line-height:1.34;color:#3e2333}
+.sec{display:flex;flex-direction:column;overflow:hidden}
+.sh{margin:0;color:#7a4a63;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:46px;line-height:1.15;padding:0 0 10px;border-bottom:3px solid #7a4a63}
+.sb{padding:20px 0 22px;display:flex;flex-direction:column;gap:16px;font-size:30px;line-height:1.34;color:#3e2333}
 .sb ul{margin:0;padding-left:34px;display:flex;flex-direction:column;gap:8px}
 .cap{margin:0;font-size:24px;line-height:1.35;color:#6e5563;font-style:italic;text-align:center}
 .ph{border:3px dashed #b7a3ad;border-radius:12px;background:#f6f2f4;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;color:#6e5563;font-size:26px;padding:16px;box-sizing:border-box}
 .box{border:2px solid #98a77a;border-radius:12px;background:#f3f6ef;padding:14px 6px;font-size:24px;font-weight:600;text-align:center;color:#3e2333}
 </style>
 </helmet>
-<div style="width: 3179px; height: 2245px; box-sizing: border-box; padding: 48px 64px 40px; background: #f6f2f4; font-family: Inter, sans-serif; color: #3e2333; display: flex; flex-direction: column; gap: 28px">
+<div style="width: 3179px; height: 2245px; box-sizing: border-box; padding: 48px 64px 40px; background: #ffffff; font-family: Inter, sans-serif; color: #3e2333; display: flex; flex-direction: column; gap: 36px">
 
 <header style="background: #7a4a63; border-radius: 20px; padding: 28px 48px; display: flex; align-items: center; justify-content: space-between; gap: 48px; color: #ffffff">
-<div style="display: flex; flex-direction: column; gap: 10px; min-width: 0">
-<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 120px; line-height: 1; letter-spacing: -1px; color: #ffffff">Celebrity-Lookalike</h1>
-<p style="margin: 0; font-size: 46px; font-style: italic; color: #f3e9ee">Wie gut lernt eine KI Gesichter, wenn sie nur wenige Fotos pro Person sieht?</p>
-<p style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 38px; letter-spacing: 1px">MERIEM BOUAZZA, MELINA TSIGKA</p>
+<div style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 98px; line-height: 1; letter-spacing: -1px; color: #ffffff">Welchem Promi siehst du ähnlich?</h1>
+<p style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 40px; line-height: 1.15; color: #ffffff">Gesichtserkennung mit wenigen Fotos pro Person (Few-Shot)</p>
+<p style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 34px; line-height: 1.15; letter-spacing: 1px">MERIEM BOUAZZA, MELINA TSIGKA</p>
+<p style="margin: 0; font-size: 26px; line-height: 1.2; color: #f3e9ee">Hochschule Düsseldorf · Advances in Intelligent Systems, WiSe 2026/27 · Prof. Dr. Dennis Müller</p>
 
 </div>
 <div style="display: flex; align-items: center; gap: 32px; flex: 0 0 auto">
@@ -41,136 +42,132 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 </div>
 </header>
 
-<main style="flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px">
+<main style="flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 80px">
 
-<div style="display: flex; flex-direction: column; gap: 26px; min-height: 0">
+<div style="display: flex; flex-direction: column; gap: 30px; min-height: 0">
 <section class="sec">
-<h2 class="sh">MOTIVATION</h2>
+<h2 class="sh">Gesichtserkennung mit nur einem Foto</h2>
 <div class="sb">
 <ul>
-<li><b>Welchem Promi siehst du ähnlich?</b> Look-alike-Apps beantworten das in Sekunden. Dahinter steckt dieselbe Technik wie beim Entsperren des Handys oder in Fotoarchiven.</li>
-<li><b>So funktioniert es:</b> Ein Netz macht aus jedem Gesicht 512 Zahlen (Embedding). Ähnliche Gesichter liegen nah beieinander, der nächste Promi ist dein Zwilling.</li>
-<li><b>Das Problem:</b> Von einer Person gibt es oft nur 2 bis 20 Fotos, nicht Hunderte.</li>
-<li><b>Forschungsfrage:</b> Lernt ein Netz mit ArcFace bei so wenigen Fotos bessere Embeddings als mit Cross-Entropy?</li>
+<li><b>Gesichtserkennung im Ernstfall:</b> Ermittlung, Überwachung und Ausweiskontrolle arbeiten oft mit nur einem Foto pro Person.</li>
+<li><b>So funktioniert es:</b> Ein Netz macht aus jedem Gesicht 512 Zahlen (Embedding). Das nächste Gesicht ist der Zwilling, harmlos in unserer Look-alike-Demo.</li>
+<li><b>Forschungsfrage:</b> Lernt ein Netz mit ArcFace (mit Winkel-Margin) bei so wenigen Fotos bessere Embeddings als mit Cross-Entropy (ohne Margin)?</li>
+<li><b>Hypothese:</b> ArcFace lernt vor allem bei wenigen Fotos bessere Embeddings als Cross-Entropy.</li>
 </ul>
 </div>
 </section>
 <section class="sec" style="flex: 1">
-<h2 class="sh">CV/ML-PIPELINE</h2>
-<div class="sb" style="flex: 1">
-<img src="./figures/pipeline.png" alt="Pipeline an einem Beispielfoto: Gesichtsbox von MTCNN, ausgerichtetes Gesicht 112 × 112 px mit 5 Punkten, ResNet-18, 512 Zahlen, ähnlichster Promi" style="width: 100%; height: auto; display: block">
-<p class="cap">Abbildung 1: Beispielfoto [9]. (a) MTCNN findet das Gesicht [5]. (b) Die 5 Gesichtspunkte richten es gerade aus, Zuschnitt auf 112 × 112 px.</p>
-<ol style="margin: 0; padding-left: 38px; display: flex; flex-direction: column; gap: 8px">
-<li><b>Ausrichtung:</b> Gesicht so drehen und skalieren, dass die Augen immer an derselben Stelle liegen.</li>
-<li><b>Embedding:</b> ResNet-18 (ImageNet [6]), auf Gesichter feinjustiert.</li>
-<li><b>Suche:</b> Kosinus zu allen Fotos, die ähnlichste Person gewinnt.</li>
+<h2 class="sh">Vom Foto zum Zwilling</h2>
+<div class="sb" style="flex: 1; justify-content: space-between">
+<img src="./figures/pipeline_crop.png" alt="Pipeline an einem Beispielfoto: Gesichtsbox von MTCNN, ausgerichtetes Gesicht 112 × 112 px mit 5 Punkten, ResNet-18, 512 Zahlen, ähnlichster Promi" style="width: 100%; height: auto; display: block">
+<p class="cap">Abbildung 1: Beispielfoto [9]. MTCNN [5] findet Gesicht und 5 Punkte.</p>
+<ol style="margin: 0; padding-left: 40px; display: flex; flex-direction: column; gap: 8px">
+<li><b>Ausrichtung:</b> Augen immer an derselben Stelle, 112&nbsp;×&nbsp;112&nbsp;px.</li>
+<li><b>Embedding:</b> ResNet-18 (ImageNet [6]), feinjustiert.</li>
+<li style="white-space: nowrap"><b>Suche:</b> Kosinus zu allen Fotos, der ähnlichste Promi gewinnt.</li>
 </ol>
-<img src="./figures/embeddings_tsne_de.png" alt="t-SNE der Embeddings von 20 Testpersonen: ohne Training, Cross-Entropy und ArcFace" style="width: 100%; height: auto; display: block; margin-top: auto">
-<p class="cap">Abbildung 2: t-SNE [8] von 20 Testpersonen, je 10 Fotos. Ohne Training liegen die Fotos einer Person verstreut, nach dem Training bilden sie klare Gruppen.</p>
+<p style="margin: 0"><b>Unser Modell:</b> ResNet-18, selbst trainiert (Experiment).<br><b>Fertiges Modell:</b> nur in der Demo als Vergleich.</p>
+<img src="./figures/embeddings_tsne_de_crop.png" alt="t-SNE der Embeddings von 20 Testpersonen: ohne Training, Cross-Entropy und ArcFace" style="width: 100%; height: auto; display: block; filter: saturate(1.35) contrast(1.1)">
+<p class="cap">Abbildung 2: t-SNE [8], 20 Testpersonen: nach dem Training klare Gruppen.</p>
 </div>
 </section>
 </div>
 
-<div style="display: flex; flex-direction: column; gap: 26px; min-height: 0">
+<div style="display: flex; flex-direction: column; gap: 30px; min-height: 0">
 <section class="sec">
-<h2 class="sh">METHODIK</h2>
-<div class="sb">
-<ul>
-<li>CelebA [2], <b>getrennt nach Personen</b>: Die 1.000 Testpersonen (9.964 Fotos) kommen im Training nie vor.</li>
-<li>N = 2, 5, 10, 20 Trainingsfotos pro Person, je <b>3 Seeds</b>. Nur der Loss ändert sich.</li>
-<li>Maß: <b>Top-1</b> und Top-5 beim Wiederfinden einer Person.</li>
-<li><b>Hypothese:</b> ArcFace liefert vor allem bei wenigen Fotos bessere Embeddings.</li>
-</ul>
-<div style="border-radius: 12px; background: #f3f6ef; border: 2px solid #98a77a; padding: 16px 20px; text-align: center; font-size: 30px">ArcFace [1]: <i>s</i> · cos(<i>θ<sub>y</sub></i> + <i>m</i>) statt cos(<i>θ<sub>y</sub></i>),  <i>s</i> = 64,  <i>m</i> = 0,5</div>
-<img src="./figures/arcface_margin.png" alt="Skizze: links Cross-Entropy mit Grenze in der Mitte zwischen W1 und W2, rechts ArcFace mit Winkelabstand m an der Grenze, die Punkte liegen enger um ihren Mittelpunkt" style="width: 85%; height: auto; display: block; margin: 0 auto">
-<p class="cap">Abbildung 3: Die Margin <i>m</i> zwingt Fotos derselben Person näher zusammen.</p>
+<h2 class="sh">So haben wir trainiert</h2>
+<div class="sb" style="gap: 14px">
+<ol style="margin: 0; padding-left: 38px; display: flex; flex-direction: column; gap: 8px">
+<li><b>Daten:</b> CelebA [2], getrennt nach Person: 1.983 Training, 1.000 Test (9.964 Fotos).</li>
+<li><b>Training:</b> ResNet-18 [6] mit N&nbsp;=&nbsp;2/5/10/20 Fotos pro Person, Cross-Entropy ohne/mit Margin (ArcFace), 3 Seeds (36 Läufe).</li>
+</ol>
+<div>
+<img src="./figures/arcface_margin.png" alt="Skizze: links Cross-Entropy mit Grenze in der Mitte zwischen W1 und W2, rechts ArcFace mit Winkelabstand m an der Grenze, die Punkte liegen enger um ihren Mittelpunkt" style="width: 100%; height: auto; display: block; margin: -47px 0 0; clip-path: inset(47px 0 0 0)">
+<div style="display: grid; grid-template-columns: 1fr 1fr; text-align: center; font-size: 24px; font-weight: 600; color: #3e2333; margin-top: 2px">
+<span>CE: Winkel und Länge zählen</span>
+<span>ArcFace: Nur der Winkel zählt, plus Strafwinkel <i>m</i></span>
+</div>
+</div>
+<p style="margin: 0; text-align: center; font-size: 30px">Logits: CE <i>w</i>·<i>x</i> + <i>b</i>, &nbsp;ArcFace [1] <i>s</i> · cos(<i>θ</i> + <i>m</i>), &nbsp;<i>s</i> = 64, &nbsp;<i>m</i> = 0,5</p>
+<p class="cap">Abbildung 3: Die Margin <i>m</i> zwingt Fotos derselben Person enger zusammen.</p>
+<p style="margin: 0">Eigene Einstellungen = ArcFace getunt (10 statt 20 Epochen).</p>
+<ol start="3" style="margin: 0; padding-left: 38px">
+<li><b>Test:</b> Ist der richtige Promi auf Platz 1 (Top-1) oder unter den ersten 5 (Top-5)?</li>
+</ol>
 </div>
 </section>
 <section class="sec" style="flex: 1">
-<h2 class="sh">ERGEBNISSE</h2>
+<h2 class="sh">ArcFace hilft bei wenigen Fotos nicht</h2>
 <div class="sb" style="flex: 1">
-<div style="display: flex; flex-wrap: nowrap; white-space: nowrap; gap: 20px; font-size: 22px">
+<div style="display: flex; flex-wrap: nowrap; white-space: nowrap; gap: 14px; font-size: 22px">
 <span style="display: flex; align-items: center; gap: 8px"><span style="width: 24px; height: 24px; border-radius: 4px; background: #9a8f95"></span>Cross-Entropy</span>
 <span style="display: flex; align-items: center; gap: 8px"><span style="width: 24px; height: 24px; border-radius: 4px; background: #98a77a"></span>ArcFace, gleiche Einstellungen</span>
 <span style="display: flex; align-items: center; gap: 8px"><span style="width: 24px; height: 24px; border-radius: 4px; background: #7a4a63"></span>ArcFace, eigene Einstellungen</span>
 </div>
 <div role="img" aria-label="Top-1 auf den Testpersonen. N=2: CE 16,0, ArcFace gleich 16,6, ArcFace eigen 14,6. N=5: 30,0, 28,3, 25,3. N=10: 48,5, 49,1, 46,5. N=20: 63,8, 64,4, 66,8. Fehlerbalken: Standardabweichung über 3 Seeds." style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; align-items: end; border-bottom: 3px solid #3e2333">
-<div style="display: flex; gap: 6px; align-items: end; justify-content: center"><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px">16,0</span><div style="position: relative; width: 54px; height: 51px; background: #9a8f95"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -1.0px; width: 16px; height: 2.0px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px">16,6</span><div style="position: relative; width: 54px; height: 53px; background: #98a77a"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -0.6px; width: 16px; height: 1.2px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px; font-weight: 700; color: #7a4a63">14,6</span><div style="position: relative; width: 54px; height: 47px; background: #7a4a63"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -0.8px; width: 16px; height: 1.6px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div></div>
-<div style="display: flex; gap: 6px; align-items: end; justify-content: center"><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px">30,0</span><div style="position: relative; width: 54px; height: 96px; background: #9a8f95"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -4.2px; width: 16px; height: 8.4px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px">28,3</span><div style="position: relative; width: 54px; height: 91px; background: #98a77a"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -3.2px; width: 16px; height: 6.4px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px; font-weight: 700; color: #7a4a63">25,3</span><div style="position: relative; width: 54px; height: 81px; background: #7a4a63"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -2.0px; width: 16px; height: 4.0px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div></div>
-<div style="display: flex; gap: 6px; align-items: end; justify-content: center"><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px">48,5</span><div style="position: relative; width: 54px; height: 155px; background: #9a8f95"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -3.5px; width: 16px; height: 7.0px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px">49,1</span><div style="position: relative; width: 54px; height: 157px; background: #98a77a"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -1.2px; width: 16px; height: 2.4px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px; font-weight: 700; color: #7a4a63">46,5</span><div style="position: relative; width: 54px; height: 149px; background: #7a4a63"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -2.3px; width: 16px; height: 4.6px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div></div>
-<div style="display: flex; gap: 6px; align-items: end; justify-content: center"><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px">63,8</span><div style="position: relative; width: 54px; height: 204px; background: #9a8f95"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -2.4px; width: 16px; height: 4.8px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px">64,4</span><div style="position: relative; width: 54px; height: 206px; background: #98a77a"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -0.9px; width: 16px; height: 1.8px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px; font-weight: 700; color: #7a4a63">66,8</span><div style="position: relative; width: 54px; height: 214px; background: #7a4a63"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -0.4px; width: 16px; height: 0.8px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div></div>
+<div style="display: flex; gap: 6px; align-items: end; justify-content: center"><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px">16,0</span><div style="position: relative; width: 54px; height: 66.3px; background: #9a8f95"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -1.3px; width: 16px; height: 2.6px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px">16,6</span><div style="position: relative; width: 54px; height: 68.9px; background: #98a77a"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -0.8px; width: 16px; height: 1.6px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px; font-weight: 700; color: #7a4a63">14,6</span><div style="position: relative; width: 54px; height: 61.1px; background: #7a4a63"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -1.0px; width: 16px; height: 2.1px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div></div>
+<div style="display: flex; gap: 6px; align-items: end; justify-content: center"><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px">30,0</span><div style="position: relative; width: 54px; height: 124.8px; background: #9a8f95"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -5.5px; width: 16px; height: 10.9px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px">28,3</span><div style="position: relative; width: 54px; height: 118.3px; background: #98a77a"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -4.2px; width: 16px; height: 8.3px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px; font-weight: 700; color: #7a4a63">25,3</span><div style="position: relative; width: 54px; height: 105.3px; background: #7a4a63"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -2.6px; width: 16px; height: 5.2px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div></div>
+<div style="display: flex; gap: 6px; align-items: end; justify-content: center"><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px">48,5</span><div style="position: relative; width: 54px; height: 201.5px; background: #9a8f95"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -4.5px; width: 16px; height: 9.1px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px">49,1</span><div style="position: relative; width: 54px; height: 204.1px; background: #98a77a"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -1.6px; width: 16px; height: 3.1px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px; font-weight: 700; color: #7a4a63">46,5</span><div style="position: relative; width: 54px; height: 193.7px; background: #7a4a63"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -3.0px; width: 16px; height: 6.0px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div></div>
+<div style="display: flex; gap: 6px; align-items: end; justify-content: center"><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px">63,8</span><div style="position: relative; width: 54px; height: 265.2px; background: #9a8f95"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -3.1px; width: 16px; height: 6.2px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px">64,4</span><div style="position: relative; width: 54px; height: 267.8px; background: #98a77a"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -1.2px; width: 16px; height: 2.3px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div><div style="display: flex; flex-direction: column; align-items: center; gap: 10px"><span style="font-size: 21px; font-weight: 700; color: #7a4a63">66,8</span><div style="position: relative; width: 54px; height: 278.2px; background: #7a4a63"><div style="position: absolute; left: 50%; transform: translateX(-50%); top: -0.5px; width: 16px; height: 1.0px; border-top: 2px solid #3e2333; border-bottom: 2px solid #3e2333; background: linear-gradient(#3e2333, #3e2333) center / 2px 100% no-repeat"></div></div></div></div>
 </div>
 <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; text-align: center; font-size: 26px; font-weight: 600"><span>N = 2</span><span>N = 5</span><span>N = 10</span><span>N = 20</span></div>
-<p class="cap">Abbildung 4: Top-1 (%) auf 1.000 neuen Testpersonen, Mittel ± Standardabweichung (3 Seeds). Top-5 bei N&nbsp;=&nbsp;20: 80,2 / 79,8 / 81,4&nbsp;%. ImageNet ohne Training: 12,2&nbsp;%.</p>
+<p class="cap">Abbildung 4: Top-1 (%), Mittel ± Std. über 3 Seeds. Ohne Training: 12,2&nbsp;%.</p>
 <ul>
-<li><b>Hypothese nicht bestätigt:</b> Mit gleichen Einstellungen sind die Top-1-Unterschiede klein (unter 2 Prozentpunkte) und meist innerhalb der Streuung der Seeds; bei Top-5 ist Cross-Entropy bei N&nbsp;=&nbsp;5 und 10 sogar besser.</li>
-<li>Mit eigenen Einstellungen ist ArcFace bei 2 bis 10 Fotos schlechter, nur bei <b>20 Fotos besser</b>.</li>
+<li><b>Hypothese nicht bestätigt:</b> Bei wenigen Fotos ist ArcFace nicht besser, bei N&nbsp;=&nbsp;5 sogar etwas schlechter; Unterschiede meist innerhalb der Seed-Streuung.</li>
+<li>Nur mit eigenen Einstellungen und <b>20 Fotos</b> liegt ArcFace deutlich vorne (66,8&nbsp;% vs. 63,8&nbsp;%).</li>
 </ul>
 </div>
 </section>
 </div>
 
-<div style="display: flex; flex-direction: column; gap: 26px; min-height: 0">
-<section class="sec" style="flex: 1">
-<h2 class="sh">WEBBASIERTER DEMONSTRATOR</h2>
-<div class="sb" style="flex: 1; gap: 8px">
+<div style="display: flex; flex-direction: column; gap: 30px; min-height: 0">
+<section class="sec">
+<h2 class="sh">Wer ist dein Zwilling?</h2>
+<div class="sb" style="gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 8px">
 <div style="display: flex; align-items: center; gap: 20px">
-<img src="./figures/demo_result.png" alt="Demo-Ergebnis: Beispielfoto, 50 % ähnlich, rechts ein frei lizenziertes Foto von Millie Bobby Brown" style="width: 70%; height: auto; display: block">
+<img src="./figures/demo_result.png" alt="Demo-Ergebnis: Beispielfoto, 50 % ähnlich, rechts ein frei lizenziertes Foto von Millie Bobby Brown" style="width: 76%; height: auto; display: block">
 <p style="margin: 0; flex: 1; text-align: center; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 34px; line-height: 1.25; color: #7a4a63">Probier es selbst am Stand aus!</p>
 </div>
-<p class="cap">Abbildung 5: Demo mit Beispielfoto [9], fertiges Modell [4]: Zwilling ist Millie Bobby Brown (50&nbsp;%), knapp vor Platz 2 (48&nbsp;%). Promi-Foto frei lizenziert [10].</p>
-<ul>
-<li>Vergleich mit <b>119 bekannten Promis</b> (Pins [7], LFW [3]).</li>
-<li><b>%-Skala:</b> 0 % = wie zwei Fremde, 100 % = wie zwei Fotos derselben Person.</li>
-</ul>
-<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
-<div style="border-radius: 12px; background: #f6f2f4; padding: 8px 20px"><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 50px; line-height: 1">97,1 %</div><div style="font-size: 24px; color: #6e5563">Top-1 auf 589 Promi-Fotos<br>fertiges Modell (VGGFace2 [4])</div></div>
-<div style="border-radius: 12px; background: #f3f6ef; padding: 8px 20px"><div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 50px; line-height: 1; color: #7a4a63">59,8 %</div><div style="font-size: 24px; color: #6e5563">Top-1 auf 589 Promi-Fotos<br>(unser Modell: ArcFace, N&nbsp;=&nbsp;20)</div></div>
+<p class="cap">Abbildung 5: Beispielfoto [9] → Zwilling Millie Bobby Brown (50&nbsp;%) [10].</p>
 </div>
 <ul>
-<li><b>Umgesetzt:</b> 36 Trainingsläufe, Web-Demo (Gradio), Tests.</li>
+<li>Web-Demo (Gradio) mit <b>119 bekannten Promis</b> [3, 7].</li>
+<li><b>%-Skala:</b> 0&nbsp;% = wie zwei Fremde, 100&nbsp;% = wie zwei Fotos derselben Person.</li>
+</ul>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px"><b style="font-size: 30px; line-height: 1.3; color: #3e2333">Wie oft findet das Modell den richtigen Promi?</b><span style="font-size: 23px; line-height: 1.3; color: #6e5563">Top-1 auf 589 Fotos, die nicht in der Galerie sind</span></div>
+<div style="display: flex; justify-content: center; gap: 36px">
+<div style="box-sizing: border-box; width: 390px; min-height: 236px; background: #ffffff; border: 3px solid #7a4a63; border-radius: 18px; padding: 22px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center"><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 72px; line-height: 1; color: #7a4a63">97,1&nbsp;%</span><b style="font-size: 30px; line-height: 1.2; color: #3e2333">Fertiges Modell</b><span style="font-size: 23px; line-height: 1.3; color: #6e5563">InceptionResnetV1,<br>über 3&nbsp;Mio. Fotos [4]</span></div>
+<div style="box-sizing: border-box; width: 390px; min-height: 236px; background: #ffffff; border: 3px solid #98a77a; border-radius: 18px; padding: 22px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center"><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 72px; line-height: 1; color: #5f6e42">59,8&nbsp;%</span><b style="font-size: 30px; line-height: 1.2; color: #3e2333">Unser Modell</b><span style="font-size: 23px; line-height: 1.3; color: #6e5563">ResNet-18 + ArcFace,<br>gleiche Einst., ~40.000 Fotos</span></div>
+</div>
+</div>
+<ul>
+<li>Der Abstand kommt vermutlich vor allem von der Datenmenge: Das fertige Modell nutzt nur Softmax ohne Margin [11].</li>
 </ul>
 </div>
 </section>
-<section class="sec">
-<h2 class="sh">DISKUSSION &amp; AUSBLICK</h2>
-<div class="sb">
+<section class="sec" style="flex: 1">
+<h2 class="sh">Fazit und Ausblick</h2>
+<div class="sb" style="flex: 1; gap: 22px">
 <ul>
-<li><b>Vermutung</b> (ArcFace, beide Varianten): <i>s</i>&nbsp;=&nbsp;64 und <i>m</i>&nbsp;=&nbsp;0,5 stammen aus Arbeiten mit vielen Fotos pro Person [1]; bei 2–5 Fotos ist die Margin vielleicht zu streng.</li>
-<li><b>Männer/Frauen</b> (Cross-Entropy, N&nbsp;=&nbsp;20): 71,5&nbsp;% vs. 59,0&nbsp;%.</li>
-<li><b>Hubness – ein Promi für alle?</b> (ArcFace, N&nbsp;=&nbsp;20): Jeder Promi ist mal Zwilling, der häufigste bei 4,6&nbsp;% von 4.066 LFW-Gesichtern (fair: 0,8&nbsp;%), Gini 0,47 (Zufall: 0,10): ungleicher als Zufall, kein Dauer-Zwilling.</li>
-<li><b>Grenzen:</b> 3 Seeds, Cross-Entropy nicht getunt, kleine Galerie.</li>
-<li><b>Ausblick:</b> kleinere Margin, Cross-Entropy tunen, mehr Seeds.</li>
+<li><b>Fazit:</b> Mit wenigen Fotos hilft ArcFace nicht automatisch. Das fertige Modell mit viel mehr Daten ist weit besser.</li>
+<li><b>Bekommt jeder denselben Zwilling?</b> Nein: Häufigster bei 4,6&nbsp;% der 4.066 LFW-Gesichter (gleichmäßig 0,8&nbsp;%; ArcFace, N&nbsp;=&nbsp;20).</li>
+<li><b>Gleich gut für alle?</b> Nein: Männer werden öfter richtig erkannt als Frauen.</li>
 </ul>
+<div role="img" aria-label="Top-1 bei Cross-Entropy, N = 20: Männer 71,5 %, Frauen 59,0 %." style="display: flex; flex-direction: column; gap: 10px; margin: 0">
+<div style="display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; gap: 14px"><span style="font-size: 30px; font-weight: 600; text-align: right">Männer</span><div style="border-left: 3px solid #3e2333; padding: 4px 0"><div class="hb" style="width: 60.77%; height: 70px; background: #7a4a63; display: flex; align-items: center; justify-content: flex-end; padding-right: 12px; box-sizing: border-box; color: #ffffff; font-size: 32px; font-weight: 700">71,5&nbsp;%</div></div></div>
+<div style="display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; gap: 14px"><span style="font-size: 30px; font-weight: 600; text-align: right">Frauen</span><div style="border-left: 3px solid #3e2333; padding: 4px 0"><div class="hb" style="width: 50.15%; height: 70px; background: #98a77a; display: flex; align-items: center; justify-content: flex-end; padding-right: 12px; box-sizing: border-box; color: #ffffff; font-size: 32px; font-weight: 700">59,0&nbsp;%</div></div></div>
 </div>
-</section>
-<section class="sec">
-<h2 class="sh">LINKS / REFERENZEN</h2>
-<div class="sb" style="font-size: 21px; line-height: 1.45; gap: 6px">
-<div style="display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 32px">
-<div style="display: flex; flex-direction: column; gap: 6px">
-<p style="margin: 0">[1] Deng et al., ArcFace, CVPR 2019.</p>
-<p style="margin: 0">[2] Liu et al., CelebA, ICCV 2015.</p>
-<p style="margin: 0">[3] Huang et al., LFW, UMass TR 2007.</p>
-<p style="margin: 0">[4] Cao et al., VGGFace2, FG 2018.</p>
-</div>
-<div style="display: flex; flex-direction: column; gap: 6px">
-<p style="margin: 0">[5] Zhang et al., MTCNN, IEEE SPL 2016.</p>
-<p style="margin: 0">[6] He et al., ResNet, CVPR 2016.</p>
-<p style="margin: 0">[7] Pins Face Recognition, Kaggle.</p>
-<p style="margin: 0">[8] van der Maaten, Hinton, t-SNE, JMLR 2008.</p>
-</div>
-</div>
-<p style="margin: 0">[9] Bea Phi, Wikimedia Commons, CC BY-SA 4.0.</p>
-<p style="margin: 0">[10] L. Koruwakankanamge, Wikimedia Commons, CC BY 4.0.</p>
-<p style="margin: 0">Volle Angaben und KI-Nutzung im Paper.</p>
+<p class="cap">Abbildung 6: Top-1 auf dem CelebA-Test (Cross-Entropy, N&nbsp;=&nbsp;20).</p>
+<p style="margin: 0"><b>Grenzen:</b> 3 Seeds, CE nicht getunt, kleine Galerie.<br><b>Ausblick:</b> kleinere Margin testen, CE tunen, mehr Seeds.</p>
 </div>
 </section>
 </div>
 
 </main>
 
-<footer style="display: flex; justify-content: space-between; align-items: center; border-top: 3px solid #98a77a; padding-top: 18px; font-size: 26px; color: #6e5563"><span>Meriem Bouazza und Melina Tsigka</span><span>Hochschule Düsseldorf</span><span>Advances in Intelligent Systems – WiSe 2026/27</span><span>Prof. Dr. Dennis Müller</span></footer>
+<footer style="border-top: 3px solid #98a77a; padding-top: 14px; font-size: 21px; line-height: 1.45; color: #6e5563; white-space: nowrap; overflow: hidden"><div>[1] Deng et al., ArcFace, CVPR 2019. &nbsp;[2] Liu et al., CelebA, ICCV 2015. &nbsp;[3] Huang et al., LFW, UMass TR 2007. &nbsp;[4] Cao et al., VGGFace2, FG 2018. &nbsp;[5] Zhang et al., MTCNN, IEEE SPL 2016. &nbsp;[6] He et al., ResNet, CVPR 2016.</div><div>[7] Pins Face Recognition, Kaggle. &nbsp;[8] van der Maaten, Hinton, t-SNE, JMLR 2008. &nbsp;[9] Bea Phi, Wikimedia Commons, CC BY-SA 4.0. &nbsp;[10] L. Koruwakankanamge, Wikimedia Commons, CC BY 4.0. &nbsp;[11] D. Sandberg, facenet-Wiki, GitHub. &nbsp;Volle Angaben und KI-Nutzung im Paper.</div></footer>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":3179,"height":2245}}'>

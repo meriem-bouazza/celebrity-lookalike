@@ -60,6 +60,15 @@
   Punkte, keine Fotos). Die drei Plots sind unverändert ausgeschnitten, nur die Titel sind neu und deutsch
   (scripts/poster/tsne_titles.py).
 
+## pipeline_crop.png
+
+- Beschnittene Kopie von pipeline.png: weiße Ränder entfernt, Inhalt unverändert.
+
+## embeddings_tsne_de_crop.png
+
+- Beschnittene Kopie von embeddings_tsne_de.png: weiße Ränder entfernt (auch die Lücken zwischen den drei
+  Plots kleiner), Inhalt unverändert (gleiche Punkte, Farben und Titel, kein neuer t-SNE-Lauf).
+
 ## Schriften
 
 - Inter (Rasmus Andersson) und Space Grotesk (Florian Karsten), beide SIL Open Font License 1.1.
