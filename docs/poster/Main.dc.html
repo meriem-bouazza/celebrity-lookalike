@@ -79,7 +79,7 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <div class="sb" style="gap: 14px">
 <ol style="margin: 0; padding-left: 38px; display: flex; flex-direction: column; gap: 8px">
 <li><b>Daten:</b> CelebA [2], getrennt nach Person: 1.983 Training, 1.000 Test (9.964 Fotos).</li>
-<li><b>Training:</b> ResNet-18 [6] mit N&nbsp;=&nbsp;2/5/10/20 Fotos pro Person, Cross-Entropy oder ArcFace, je 3 Seeds (36 Läufe).</li>
+<li><b>Training:</b> ResNet-18 [6] mit N&nbsp;=&nbsp;2/5/10/20 Fotos pro Person, Cross-Entropy ohne/mit Margin (ArcFace), 3 Seeds (36 Läufe).</li>
 </ol>
 <div>
 <img src="./figures/arcface_margin.png" alt="Skizze: links Cross-Entropy mit Grenze in der Mitte zwischen W1 und W2, rechts ArcFace mit Winkelabstand m an der Grenze, die Punkte liegen enger um ihren Mittelpunkt" style="width: 100%; height: auto; display: block; margin: -47px 0 0; clip-path: inset(47px 0 0 0)">
@@ -88,7 +88,7 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <span>ArcFace: Nur der Winkel zählt, plus Strafwinkel <i>m</i></span>
 </div>
 </div>
-<p style="margin: 0; text-align: center; font-size: 30px">ArcFace [1]: <i>s</i> · cos(<i>θ</i> + <i>m</i>) statt cos(<i>θ</i>), &nbsp;<i>s</i> = 64, &nbsp;<i>m</i> = 0,5</p>
+<p style="margin: 0; text-align: center; font-size: 30px">Logits: CE <i>w</i>·<i>x</i> + <i>b</i>, &nbsp;ArcFace [1] <i>s</i> · cos(<i>θ</i> + <i>m</i>), &nbsp;<i>s</i> = 64, &nbsp;<i>m</i> = 0,5</p>
 <p class="cap">Abbildung 3: Die Margin <i>m</i> zwingt Fotos derselben Person enger zusammen.</p>
 <p style="margin: 0">Eigene Einstellungen = ArcFace getunt (10 statt 20 Epochen).</p>
 <ol start="3" style="margin: 0; padding-left: 38px">
@@ -114,7 +114,7 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <p class="cap">Abbildung 4: Top-1 (%), Mittel ± Std. über 3 Seeds. Ohne Training: 12,2&nbsp;%.</p>
 <ul>
 <li><b>Hypothese nicht bestätigt:</b> Bei wenigen Fotos ist ArcFace nicht besser, bei N&nbsp;=&nbsp;5 sogar etwas schlechter; Unterschiede meist innerhalb der Seed-Streuung.</li>
-<li>Nur mit eigenen Einstellungen und <b>20 Fotos</b> liegt ArcFace vorne (66,8&nbsp;% vs. 63,8&nbsp;%).</li>
+<li>Nur mit eigenen Einstellungen und <b>20 Fotos</b> liegt ArcFace deutlich vorne (66,8&nbsp;% vs. 63,8&nbsp;%).</li>
 </ul>
 </div>
 </section>
@@ -139,7 +139,7 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <div style="display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px"><b style="font-size: 30px; line-height: 1.3; color: #3e2333">Wie oft findet das Modell den richtigen Promi?</b><span style="font-size: 23px; line-height: 1.3; color: #6e5563">Top-1 auf 589 Fotos, die nicht in der Galerie sind</span></div>
 <div style="display: flex; justify-content: center; gap: 36px">
 <div style="box-sizing: border-box; width: 390px; min-height: 236px; background: #ffffff; border: 3px solid #7a4a63; border-radius: 18px; padding: 22px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center"><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 72px; line-height: 1; color: #7a4a63">97,1&nbsp;%</span><b style="font-size: 30px; line-height: 1.2; color: #3e2333">Fertiges Modell</b><span style="font-size: 23px; line-height: 1.3; color: #6e5563">InceptionResnetV1,<br>über 3&nbsp;Mio. Fotos [4]</span></div>
-<div style="box-sizing: border-box; width: 390px; min-height: 236px; background: #ffffff; border: 3px solid #98a77a; border-radius: 18px; padding: 22px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center"><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 72px; line-height: 1; color: #5f6e42">59,8&nbsp;%</span><b style="font-size: 30px; line-height: 1.2; color: #3e2333">Unser Modell</b><span style="font-size: 23px; line-height: 1.3; color: #6e5563">ResNet-18 + ArcFace,<br>~40.000 Fotos</span></div>
+<div style="box-sizing: border-box; width: 390px; min-height: 236px; background: #ffffff; border: 3px solid #98a77a; border-radius: 18px; padding: 22px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center"><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 72px; line-height: 1; color: #5f6e42">59,8&nbsp;%</span><b style="font-size: 30px; line-height: 1.2; color: #3e2333">Unser Modell</b><span style="font-size: 23px; line-height: 1.3; color: #6e5563">ResNet-18 + ArcFace,<br>gleiche Einst., ~40.000 Fotos</span></div>
 </div>
 </div>
 <ul>
@@ -152,7 +152,7 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <div class="sb" style="flex: 1; gap: 22px">
 <ul>
 <li><b>Fazit:</b> Mit wenigen Fotos hilft ArcFace nicht automatisch. Das fertige Modell mit viel mehr Daten ist weit besser.</li>
-<li><b>Bekommt jeder denselben Zwilling?</b> Nein: Der häufigste kam bei 4,6&nbsp;% von 4.066 Gesichtern vor (gleichmäßig: 0,8&nbsp;%).</li>
+<li><b>Bekommt jeder denselben Zwilling?</b> Nein: Häufigster bei 4,6&nbsp;% der 4.066 LFW-Gesichter (gleichmäßig 0,8&nbsp;%; ArcFace, N&nbsp;=&nbsp;20).</li>
 <li><b>Gleich gut für alle?</b> Nein: Männer werden öfter richtig erkannt als Frauen.</li>
 </ul>
 <div role="img" aria-label="Top-1 bei Cross-Entropy, N = 20: Männer 71,5 %, Frauen 59,0 %." style="display: flex; flex-direction: column; gap: 10px; margin: 0">
