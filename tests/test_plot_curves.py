@@ -103,3 +103,15 @@ def test_no_results_give_an_error(tmp_path):
     (tmp_path / "runs").mkdir()
     with pytest.raises(SystemExit, match="no result.json"):
         run_main(tmp_path)
+
+
+def test_german_labels_for_the_german_paper(tmp_path, monkeypatch):
+    save_all(tmp_path / "runs")
+    figures = []
+    monkeypatch.setattr(plot_curves.plt, "close", figures.append)
+    run_main(tmp_path, "--german")
+    ax = figures[0].axes[0]
+    assert ax.get_xlabel() == "Epoche"
+    assert ax.get_ylabel() == "Top-1 auf Validierungspersonen (%)"
+    assert ax.get_legend_handles_labels()[1] == ["Cross-Entropy (beste: Epoche 4)", "ArcFace (beste: Epoche 2)"]
+    assert figures[0].texts[0].get_text().startswith("Linie: Mittel von 3 Seeds.")

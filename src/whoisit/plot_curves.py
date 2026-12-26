@@ -4,6 +4,7 @@ It shows why ArcFace gets its own settings: it reaches its best epoch earlier an
 gets worse. The numbers come from the "epochs" list in each result.json.
 
 Example: python -m whoisit.plot_curves
+German labels (German paper, #148): add --german
 """
 import argparse
 from pathlib import Path
@@ -13,7 +14,7 @@ import numpy as np
 from matplotlib.ticker import MaxNLocator
 
 # same colors and names as the results plot; importing plot.py also sets the Agg backend
-from whoisit.plot import LOSSES, MUTED, OUT_DIR, TEXT
+from whoisit.plot import LOSSES, MUTED, OUT_DIR, TEXT, translate
 from whoisit.summarize import RESULT_FILE, RUNS_DIR, check_same, load_runs, settings
 
 OUT_FILE = OUT_DIR / "val_curves.png"
@@ -24,6 +25,7 @@ def parse_args(argv=None):
     parser.add_argument("--runs-dir", type=Path, default=RUNS_DIR)
     parser.add_argument("--n", type=int, nargs="+", default=[2, 20], help="one panel per N")
     parser.add_argument("--out", type=Path, default=OUT_FILE)
+    parser.add_argument("--german", action="store_true", help="German labels, for the German paper")
     return parser.parse_args(argv)
 
 
@@ -48,7 +50,8 @@ def make_line(runs, loss, n):
             "best_top1": float(mean[best])}
 
 
-def plot(lines, ns, out):
+def plot(lines, ns, out, german=False):
+    tr = translate(german)
     fig, axes = plt.subplots(1, len(ns), figsize=(4.5 * len(ns), 4), squeeze=False)
     for ax, n in zip(axes[0], ns):
         for loss, (label, color) in LOSSES.items():
@@ -56,11 +59,11 @@ def plot(lines, ns, out):
             ax.fill_between(line["epochs"], line["low"], line["high"], color=color, alpha=0.2,
                             linewidth=0)
             ax.plot(line["epochs"], line["mean"], color=color, linewidth=2,
-                    label=f"{label} (best: epoch {line['best_epoch']})")
+                    label=tr("{label} (best: epoch {epoch})").format(label=tr(label), epoch=line["best_epoch"]))
             # small dot on the best epoch of the mean line
             ax.plot(line["best_epoch"], line["best_top1"], "o", color=color, markersize=6)
         ax.set_title(f"N = {n}", color=TEXT, loc="left")
-        ax.set_xlabel("Epoch", color=MUTED)
+        ax.set_xlabel(tr("Epoch"), color=MUTED)
         # a bit of room at both ends, so a dot on the first or last epoch is not cut
         ax.set_xlim(0.5, max(lines[loss, n]["epochs"][-1] for loss in LOSSES) + 0.5)
         # only whole epochs on the axis
@@ -70,11 +73,11 @@ def plot(lines, ns, out):
         for side in ("top", "right"):
             ax.spines[side].set_visible(False)
         ax.legend(loc="lower right", frameon=False, fontsize=9)
-    axes[0][0].set_ylabel("Top 1 on validation people (%)", color=MUTED)
+    axes[0][0].set_ylabel(tr("Top 1 on validation people (%)"), color=MUTED)
 
     seeds = {line["seeds"] for line in lines.values()}
-    count = f"{seeds.pop()} seeds" if len(seeds) == 1 else "the seeds"
-    fig.text(0.01, 0.01, f"Validation people. Line: mean of {count}. Band: lowest to highest seed.",
+    count = tr("{seeds} seeds").format(seeds=seeds.pop()) if len(seeds) == 1 else tr("the seeds")
+    fig.text(0.01, 0.01, tr("Validation people. Line: mean of {count}. Band: lowest to highest seed.").format(count=count),
              fontsize=8, color=MUTED)
     fig.tight_layout(rect=(0, 0.04, 1, 1))
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -92,7 +95,7 @@ def main(argv=None):
     except ValueError as error:
         raise SystemExit(f"error: {error}")
 
-    plot(lines, args.n, args.out)
+    plot(lines, args.n, args.out, args.german)
     for (loss, n), line in lines.items():
         print(f"{loss} n={n}: best epoch {line['best_epoch']} ({line['best_top1']:.2f} %), "
               f"last epoch {line['epochs'][-1]} ({line['mean'][-1]:.2f} %)")

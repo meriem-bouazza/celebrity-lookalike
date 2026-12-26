@@ -49,7 +49,7 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <h2 class="sh">Gesichtserkennung mit nur einem Foto</h2>
 <div class="sb">
 <ul>
-<li><b>Gesichtserkennung im Ernstfall:</b> Ermittlung, Überwachung und Ausweiskontrolle arbeiten oft mit nur einem Foto pro Person.</li>
+<li><b>Gesichtserkennung im Ernstfall:</b> Ermittlung, Überwachung und Ausweiskontrolle arbeiten oft mit nur einem Foto pro Person [12].</li>
 <li><b>So funktioniert es:</b> Ein Netz macht aus jedem Gesicht 512 Zahlen (Embedding). Das nächste Gesicht ist der Zwilling, harmlos in unserer Look-alike-Demo.</li>
 <li><b>Forschungsfrage:</b> Lernt ein Netz mit ArcFace (mit Winkel-Margin) bei so wenigen Fotos bessere Embeddings als mit Cross-Entropy (ohne Margin)?</li>
 <li><b>Hypothese:</b> ArcFace lernt vor allem bei wenigen Fotos bessere Embeddings als Cross-Entropy.</li>
@@ -114,7 +114,7 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <p class="cap">Abbildung 4: Top-1 (%), Mittel ± Std. über 3 Seeds. Ohne Training: 12,2&nbsp;%.</p>
 <ul>
 <li><b>Hypothese nicht bestätigt:</b> Bei wenigen Fotos ist ArcFace nicht besser, bei N&nbsp;=&nbsp;5 sogar etwas schlechter; Unterschiede meist innerhalb der Seed-Streuung.</li>
-<li>Nur mit eigenen Einstellungen und <b>20 Fotos</b> liegt ArcFace deutlich vorne (66,8&nbsp;% vs. 63,8&nbsp;%).</li>
+<li>Nur mit eigenen Einstellungen und <b>20 Fotos</b> liegt ArcFace vorne (66,8&nbsp;% vs. 63,8&nbsp;%).</li>
 </ul>
 </div>
 </section>
@@ -139,7 +139,7 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <div style="display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px"><b style="font-size: 30px; line-height: 1.3; color: #3e2333">Wie oft findet das Modell den richtigen Promi?</b><span style="font-size: 23px; line-height: 1.3; color: #6e5563">Top-1 auf 589 Fotos, die nicht in der Galerie sind</span></div>
 <div style="display: flex; justify-content: center; gap: 36px">
 <div style="box-sizing: border-box; width: 390px; min-height: 236px; background: #ffffff; border: 3px solid #7a4a63; border-radius: 18px; padding: 22px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center"><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 72px; line-height: 1; color: #7a4a63">97,1&nbsp;%</span><b style="font-size: 30px; line-height: 1.2; color: #3e2333">Fertiges Modell</b><span style="font-size: 23px; line-height: 1.3; color: #6e5563">InceptionResnetV1,<br>über 3&nbsp;Mio. Fotos [4]</span></div>
-<div style="box-sizing: border-box; width: 390px; min-height: 236px; background: #ffffff; border: 3px solid #98a77a; border-radius: 18px; padding: 22px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center"><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 72px; line-height: 1; color: #5f6e42">59,8&nbsp;%</span><b style="font-size: 30px; line-height: 1.2; color: #3e2333">Unser Modell</b><span style="font-size: 23px; line-height: 1.3; color: #6e5563">ResNet-18 + ArcFace,<br>gleiche Einst., ~40.000 Fotos</span></div>
+<div style="box-sizing: border-box; width: 390px; min-height: 236px; background: #ffffff; border: 3px solid #98a77a; border-radius: 18px; padding: 22px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center"><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 72px; line-height: 1; color: #5f6e42">59,8&nbsp;%</span><b style="font-size: 30px; line-height: 1.2; color: #3e2333">Unser Modell</b><span style="font-size: 23px; line-height: 1.3; color: #6e5563">ResNet-18 + ArcFace,<br>~40.000 Fotos</span></div>
 </div>
 </div>
 <ul>
@@ -152,7 +152,7 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <div class="sb" style="flex: 1; gap: 22px">
 <ul>
 <li><b>Fazit:</b> Mit wenigen Fotos hilft ArcFace nicht automatisch. Das fertige Modell mit viel mehr Daten ist weit besser.</li>
-<li><b>Bekommt jeder denselben Zwilling?</b> Nein: Häufigster bei 4,6&nbsp;% der 4.066 LFW-Gesichter (gleichmäßig 0,8&nbsp;%; ArcFace, N&nbsp;=&nbsp;20).</li>
+<li><b>Bekommt jeder denselben Zwilling?</b> Nein: Häufigster bei 4,6&nbsp;% der 4.066 LFW-Personen (gleichmäßig 0,8&nbsp;%; ArcFace, N&nbsp;=&nbsp;20).</li>
 <li><b>Gleich gut für alle?</b> Nein: Männer werden öfter richtig erkannt als Frauen.</li>
 </ul>
 <div role="img" aria-label="Top-1 bei Cross-Entropy, N = 20: Männer 71,5 %, Frauen 59,0 %." style="display: flex; flex-direction: column; gap: 10px; margin: 0">
@@ -167,7 +167,7 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 
 </main>
 
-<footer style="border-top: 3px solid #98a77a; padding-top: 14px; font-size: 21px; line-height: 1.45; color: #6e5563; white-space: nowrap; overflow: hidden"><div>[1] Deng et al., ArcFace, CVPR 2019. &nbsp;[2] Liu et al., CelebA, ICCV 2015. &nbsp;[3] Huang et al., LFW, UMass TR 2007. &nbsp;[4] Cao et al., VGGFace2, FG 2018. &nbsp;[5] Zhang et al., MTCNN, IEEE SPL 2016. &nbsp;[6] He et al., ResNet, CVPR 2016.</div><div>[7] Pins Face Recognition, Kaggle. &nbsp;[8] van der Maaten, Hinton, t-SNE, JMLR 2008. &nbsp;[9] Bea Phi, Wikimedia Commons, CC BY-SA 4.0. &nbsp;[10] L. Koruwakankanamge, Wikimedia Commons, CC BY 4.0. &nbsp;[11] D. Sandberg, facenet-Wiki, GitHub. &nbsp;Volle Angaben und KI-Nutzung im Paper.</div></footer>
+<footer style="border-top: 3px solid #98a77a; padding-top: 14px; font-size: 21px; line-height: 1.45; color: #6e5563; white-space: nowrap; overflow: hidden"><div>[1] Deng et al., ArcFace, CVPR 2019. &nbsp;[2] Liu et al., CelebA, ICCV 2015. &nbsp;[3] Huang et al., LFW, UMass TR 2007. &nbsp;[4] Cao et al., VGGFace2, FG 2018. &nbsp;[5] Zhang et al., MTCNN, IEEE SPL 2016. &nbsp;[6] He et al., ResNet, CVPR 2016. &nbsp;[12] Tan et al., Pattern Recognition 2006.</div><div>[7] Pins Face Recognition, Kaggle. &nbsp;[8] van der Maaten, Hinton, t-SNE, JMLR 2008. &nbsp;[9] Bea Phi, Wikimedia Commons, CC BY-SA 4.0. &nbsp;[10] L. Koruwakankanamge, Wikimedia Commons, CC BY 4.0. &nbsp;[11] D. Sandberg, facenet-Wiki, GitHub. &nbsp;Volle Angaben und KI-Nutzung im Paper.</div></footer>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":3179,"height":2245}}'>
