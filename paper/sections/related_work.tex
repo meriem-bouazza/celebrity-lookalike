@@ -1,24 +1,21 @@
 % Related work (#90). Dataset numbers: results/celeba_counts.txt and results/lfw_counts.txt.
-\section{State of the Art}
+% German translation (#148) with AI help (Claude) from the English version; checked by us.
+\section{Stand der Technik}
 \label{sec:lookalike-related}
 
-\paragraph{Deep face embeddings.}
-DeepFace~\autocite{taigman2014deepface} trained a deep network to classify several thousand people and used its features as a face representation.
-FaceNet~\autocite{schroff2015facenet} learned the embedding directly with a triplet loss: a photo must be closer to another photo of the same person than to a photo of a different person, by a margin.
-Both need large training sets; public datasets such as VGGFace2~\autocite{cao2018vggface2}, collected from web image search, made such training possible outside large companies.
-The ready-made model in our demo~\autocite{esler2019facenetpytorch} was trained on VGGFace2 as a classifier with softmax loss, not with a triplet or center loss~\autocite{sandberg2018vggface2}.
+\paragraph{Tiefe Gesichts-Embeddings.}
+DeepFace~\autocite{taigman2014deepface} trainierte ein tiefes Netz darauf, mehrere tausend Personen zu klassifizieren, und nutzte seine Merkmale als Gesichtsrepräsentation.
+FaceNet~\autocite{schroff2015facenet} lernte das Embedding direkt mit einem Triplet-Loss: Ein Foto muss um eine Margin näher an einem anderen Foto derselben Person liegen als an einem Foto einer anderen Person.
+Beide brauchen große Trainingsmengen, wie den öffentlichen Datensatz VGGFace2~\autocite{cao2018vggface2}.
+Das fertige Modell in unserer Demo~\autocite{esler2019facenetpytorch} wurde auf VGGFace2 als Klassifikator mit Softmax-Loss trainiert, nicht mit Triplet- oder Center-Loss~\autocite{sandberg2018vggface2}.
 
-\paragraph{Margin-based softmax losses.}
-Plain softmax with cross-entropy only asks that the correct class gets the highest score.
-It does not ask that the photos of one person lie close together, which is what retrieval needs.
-Margin-based losses normalize the class weights (CosFace and ArcFace also the embeddings), so the score depends on the angle, and make the correct class harder to reach.
-SphereFace~\autocite{liu2017sphereface} multiplies the angle by a factor, CosFace~\autocite{wang2018cosface} subtracts a margin from the cosine, and ArcFace~\autocite{deng2019arcface} adds a margin to the angle itself.
-All three report better results than plain softmax on large benchmarks.
+\paragraph{Softmax-Verlustfunktionen mit Margin.}
+Einfache Softmax mit Cross-Entropy verlangt nur, dass die richtige Klasse den höchsten Score bekommt, nicht dass die Fotos einer Person nah beieinander liegen, was die Suche braucht.
+Verlustfunktionen mit Margin normieren die Klassengewichte (CosFace und ArcFace auch die Embeddings), sodass der Score vom Winkel abhängt, und machen die richtige Klasse schwerer erreichbar.
+SphereFace~\autocite{liu2017sphereface} multipliziert den Winkel mit einem Faktor, CosFace~\autocite{wang2018cosface} zieht eine Margin vom Kosinus ab, ArcFace~\autocite{deng2019arcface} addiert sie zum Winkel; alle drei schlagen einfache Softmax auf großen Benchmarks.
 
-\paragraph{Few photos per person and retrieval.}
-Wang and Deng~\autocite{wang2021survey} review deep face recognition, including open-set protocols, where the test people are not in the training data, and low-shot settings.
-We use an open-set protocol.
-We train and test on CelebA~\autocite{liu2015celeba}, which has 202{,}599 photos of 10{,}177 people with 40 attributes but no names.
-The demo gallery has 119 celebrities, 85 from Pins~\autocite{pinsfacerecognition} and 34 from LFW~\autocite{huang2007lfw}, which has 13{,}233 photos of 5{,}749 named people.
-Retrieval with nearest neighbors has a known problem in high dimensions: some points are the nearest neighbor of many other points (``hubs'')~\autocite{radovanovic2010hubs}.
-We check this for our demo (Section~\ref{sec:lookalike-discussion}).
+\paragraph{Wenige Fotos pro Person und Suche.}
+Wang und Deng~\autocite{wang2021survey} geben einen Überblick, auch über Open-Set-Protokolle, bei denen die Testpersonen nicht in den Trainingsdaten sind; ein solches nutzen wir.
+Wir trainieren und testen auf CelebA~\autocite{liu2015celeba} mit 202.599 Fotos von 10.177 Personen, 40 Attributen und ohne Namen.
+Die Demo-Galerie hat 119 Promis, 85 aus Pins~\autocite{pinsfacerecognition} und 34 aus LFW~\autocite{huang2007lfw}, das 13.233 Fotos von 5.749 Personen mit Namen enthält.
+In hohen Dimensionen sind manche Punkte der nächste Nachbar vieler anderer („Hubs“)~\autocite{radovanovic2010hubs}; das prüfen wir für die Demo (Abschnitt~\ref{sec:lookalike-discussion}).
