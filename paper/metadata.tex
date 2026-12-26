@@ -8,7 +8,7 @@
 \PaperEmail{}
 \PaperAbstract{%
 Look-alike apps and photo archives often have only a few photos of each person.
-We compare two ways to train face embeddings: plain cross-entropy and ArcFace, which adds an angular margin.
+We compare two ways to train face embeddings: cross-entropy without a margin and ArcFace, which is cross-entropy with an angular margin.
 We fine-tune a ResNet-18 on CelebA faces with 2, 5, 10 or 20 photos per person, three seeds each, and test on 1{,}000 new people.
 With the same settings, most differences are within the seed spread.
 With its own settings, ArcFace is worse up to 10 photos and better only with 20 (Top-1 66.8\,\% against 63.8\,\%).

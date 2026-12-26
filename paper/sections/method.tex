@@ -15,7 +15,7 @@ Each validation and test person has up to 10 photos (4{,}988 validation and 9{,}
 
 \paragraph{Alignment.}
 All photos are aligned with MTCNN~\autocite{zhang2016mtcnn} (minimum confidence 0.9): it finds the face and five points (eyes, nose, mouth corners), and we warp the face onto a fixed template of $112 \times 112$ pixels.
-CelebA photos are already cropped, but with hair and background; we align them anyway, so that training, test and webcam photos look the same.
+CelebA photos are already cropped; we align them anyway, so that training, test and webcam photos look the same.
 MTCNN found a face in 99.7\,\% of the 61{,}990 CelebA photos we use; photos without a face are left out.
 
 \paragraph{Network.}
@@ -25,14 +25,14 @@ For training, a head on top of the embedding gives one score per training person
 After training the head is dropped, and faces are compared with the cosine similarity of their embeddings.
 
 \paragraph{The two losses.}
-The cross-entropy head is a linear layer with one output per person, followed by softmax and the cross-entropy loss.
-The ArcFace head~\autocite{deng2019arcface} normalizes the embedding $x$ and the weight $w_j$ of each person $j$, so the score depends only on the angle $\theta_j$ between them.
+Both losses are cross-entropy on a softmax; only the scores (logits) differ.
+The cross-entropy head (CE without a margin) uses the raw outputs of a linear layer, one per person, without normalization or scale.
+The ArcFace head~\autocite{deng2019arcface} (CE with an angular margin) normalizes the embedding $x$ and the weight $w_j$ of each person $j$, so the score depends only on the angle $\theta_j$ between them.
 For the correct person $y$ it adds the margin $m$ to the angle:
 \begin{equation}
   L = -\log \frac{e^{s\cos(\theta_y + m)}}{e^{s\cos(\theta_y + m)} + \sum_{j \neq y} e^{s\cos\theta_j}} .
   \label{eq:lookalike-arcface}
 \end{equation}
-A photo therefore only gets a low loss if it is clearly closer to its own person than to all others.
 We use the scale $s = 64$ and the margin $m = 0.5$ from the ArcFace paper.
 Everything else is the same for both losses: the network, the photos, and for the same seed also the order of the photos and the flips.
 
@@ -50,7 +50,6 @@ To make it fairer, we gave ArcFace its own settings in a second step.
 We wrote the rules down before any new run: four settings (10 or 20 epochs, margin 0.3 or 0.5), one run each with seed 42 for $N = 2$ and $N = 20$, judged on the validation people only.
 Settings at most 1 point below the best mean Top-1 count as equal, and among them the one with fewer epochs and then margin 0.5 wins.
 All four settings were within 0.9 points, so we chose 10 epochs with margin 0.5 and trained it for all $N$ and seeds.
-Cross-entropy was not tuned in the same way.
 
 \paragraph{How we measure.}
 There is no correct answer for ``looks similar'', so we measure whether the embedding finds other photos of the same person.

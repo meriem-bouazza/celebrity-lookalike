@@ -5,14 +5,15 @@
 Look-alike apps tell you which celebrity you resemble.
 We follow such trends on social media ourselves and wanted to know how they work.
 Behind them is face recognition, which often has only two or five photos of a person, not hundreds.
+Surveillance and law enforcement use the same technique, often with only one photo per person~\autocite{tan2006single}, and errors there can hit groups unequally: our models, too, find men more often than women.
 
 Modern face models do not learn the people directly.
 A neural network maps each face to an \emph{embedding}, here 512 numbers, in which photos of the same person are close and photos of different people are far apart.
 A new person can then be found with cosine similarity, without training again.
 
 There are two common ways to train such an embedding.
-The first treats training as classification with a softmax layer and the cross-entropy loss; the layer before the classifier is the embedding~\autocite{taigman2014deepface}.
-The second adds a margin, so that the photos of one person must lie clearly closer to their own class than to any other.
+The first treats training as classification with a softmax layer and the cross-entropy loss, without a margin; the layer before the classifier is the embedding~\autocite{taigman2014deepface}.
+The second keeps softmax and cross-entropy but adds a margin, so that the photos of one person must lie clearly closer to their own class than to any other.
 ArcFace~\autocite{deng2019arcface}, a widely used loss of this kind, adds the margin to the angle between the embedding and the class weight.
 These losses were developed on large datasets.
 
