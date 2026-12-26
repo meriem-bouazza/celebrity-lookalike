@@ -19,7 +19,7 @@ CelebA-Fotos sind schon zugeschnitten; wir richten sie trotzdem aus, damit Train
 MTCNN fand in 99,7\,\% der 61.990 genutzten CelebA-Fotos ein Gesicht; Fotos ohne Gesicht lassen wir weg.
 
 \paragraph{Netz.}
-Wir nutzen ein ResNet-18~\autocite{he2016resnet} mit ImageNet-Gewichten.
+Wir nutzen ein ResNet-18~\autocite{he2016resnet} mit ImageNet-Gewichten und feinjustieren es selbst; das Ergebnis nennen wir \emph{unser Modell}.
 Seine letzte Schicht wird durch eine lineare Schicht mit Batch-Normalisierung ersetzt, die die 512 Zahlen des Embeddings ausgibt.
 Für das Training gibt ein Kopf auf dem Embedding einen Score pro Trainingsperson aus.
 Nach dem Training wird der Kopf entfernt, und Gesichter werden über die Kosinus-Ähnlichkeit ihrer Embeddings verglichen.
@@ -47,7 +47,7 @@ Mit 2 Verlustfunktionen, 4 Werten für $N$ und 3 Seeds (42, 43, 44) ergibt das 2
 Im ersten Vergleich bekam ArcFace die Einstellungen, die für Cross-Entropy gewählt wurden.
 Fairer ist ein zweiter Schritt mit eigenen Einstellungen für ArcFace, nach vorab festgelegten Regeln: vier Varianten (10 oder 20 Epochen, Margin 0,3 oder 0,5), je ein Lauf mit Seed 42 für $N = 2$ und $N = 20$, bewertet nur auf den Validierungspersonen.
 Varianten höchstens 1 Punkt unter dem besten mittleren Top-1 gelten als gleich, und unter ihnen gewinnt die mit weniger Epochen und dann die mit Margin 0,5.
-Alle vier Varianten lagen innerhalb von 0,9 Punkten, also wählten wir 10 Epochen mit Margin 0,5 und trainierten damit alle $N$ und Seeds.
+Alle vier Varianten lagen innerhalb von 0,9 Punkten, also wählten wir 10 Epochen mit Margin 0,5 und trainierten damit alle $N$ und Seeds (insgesamt 36 Läufe).
 
 \paragraph{Wie wir messen.}
 Für „sieht ähnlich aus“ gibt es keine richtige Antwort, deshalb messen wir, ob das Embedding andere Fotos derselben Person findet: Jedes Testfoto ist einmal die Anfrage, alle anderen sind die Galerie.

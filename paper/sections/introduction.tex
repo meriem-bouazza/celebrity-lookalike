@@ -5,7 +5,7 @@
 
 Lookalike-Apps zeigen, welchem Promi man ähnlich sieht; wir wollten wissen, wie sie funktionieren.
 Dahinter steckt Gesichtserkennung, die oft nur zwei oder fünf Fotos einer Person hat, nicht Hunderte.
-Überwachung und Strafverfolgung nutzen dieselbe Technik, oft mit nur einem Foto pro Person~\autocite{tan2006single}, und Fehler können dort Gruppen ungleich treffen: Auch unsere Modelle finden Männer öfter als Frauen.
+Ermittlung, Überwachung und Ausweiskontrolle arbeiten oft mit nur einem Foto pro Person~\autocite{tan2006single}, und Fehler können dort Gruppen ungleich treffen: Auch unsere Modelle finden Männer öfter als Frauen.
 
 Moderne Gesichtsmodelle lernen die Personen nicht direkt: Ein neuronales Netz bildet jedes Gesicht auf ein \emph{Embedding} ab, hier 512 Zahlen, in dem Fotos derselben Person nah beieinander und Fotos verschiedener Personen weit auseinander liegen.
 Eine neue Person lässt sich dann über die Kosinus-Ähnlichkeit finden, ohne neues Training.
@@ -19,9 +19,8 @@ Unsere Frage: \emph{Liefert ArcFace bei wenigen Fotos pro Person ($N = 2, 5, 10,
 Wir erwarteten, dass ArcFace bei wenigen Fotos besser ist und der Abstand mit mehr Fotos kleiner wird.
 
 Wir feinjustieren ein ResNet-18~\autocite{he2016resnet} (ImageNet-Gewichte) auf mit MTCNN~\autocite{zhang2016mtcnn} ausgerichteten CelebA-Gesichtern~\autocite{liu2015celeba}.
-Beide Verlustfunktionen nutzen dasselbe Netz, dieselben Daten und Einstellungen, je mit 3 Seeds.
-Trainings-, Validierungs- und Testpersonen sind getrennt, und wir messen die Top-1- und Top-5-Suche auf 1.000 ungesehenen Testpersonen.
+Nur die Verlustfunktion ändert sich, je mit 3 Seeds, und wir testen auf 1.000 ungesehenen Personen.
 
-Mit gleichen Einstellungen wird die Hypothese nicht gestützt; mit eigenen Einstellungen ist ArcFace für $N = 2$, $5$ und $10$ schlechter als Cross-Entropy und für $N = 20$ besser (Top-1 66,8\,\% gegen 63,8\,\%).
+Die Hypothese wird nicht bestätigt: Nur mit eigenen Einstellungen und 20 Fotos liegt ArcFace vorn (Top-1 66,8\,\% gegen 63,8\,\%).
 
 Unser Beitrag: ein kontrollierter Vergleich, in dem sich nur die Verlustfunktion ändert, eine Fehleranalyse nach Gesichtsattributen und Code mit einer Demo, die unser Modell mit einem fertigen Gesichtsmodell vergleicht.

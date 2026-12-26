@@ -10,16 +10,17 @@
 \paragraph{Warum ArcFace bei wenigen Fotos nicht half.}
 Mit eigenen Einstellungen half ArcFace nur bei 20 Fotos, also umgekehrt zu unserer Erwartung.
 Eine mögliche Erklärung, die wir nicht getestet haben: Das Gewicht jeder Person im ArcFace-Kopf wird aus nur 2 bis 10 Fotos gelernt, und die Margin drängt das Netz, genau diese Fotos zu trennen.
-Die Validierungskurven passen dazu: ArcFace erreicht seine beste Epoche früher und wird danach schlechter, während Cross-Entropy sich weiter verbessert.
+Dazu passt, dass ArcFace früher seine beste Epoche erreicht (Abbildung~\ref{fig:lookalike-curves}).
 
 \paragraph{Grenzen der Aussagekraft.}
 Cross-Entropy wurde nicht wie ArcFace getunt, daher könnte der Vorteil bei $N = 20$ mit gleichem Tuning-Budget kleiner ausfallen.
-Wir nutzten einen Datensatz, ein kleines Netz und etwa 2.000 Trainingspersonen, weit weniger als im ArcFace-Paper, und drei Seeds pro Einstellung.
+Wir nutzten einen Datensatz, ein kleines Netz und etwa 2.000 Trainingspersonen, weit weniger als im ArcFace-Paper, drei Seeds pro Einstellung und eine kleine Galerie von 119 Promis.
 CelebA zeigt meist professionelle Promi-Fotos; für Webcam-Fotos gelten die Zahlen womöglich nicht.
 
-\paragraph{Bias.}
+\paragraph{Bias und Datenschutz.}
 Beide Verlustfunktionen finden Fotos von Männern etwa 6 bis 16 Punkte öfter als Fotos von Frauen.
 In der Demo bekommen Frauen daher womöglich weniger passende Doppelgänger; verringert haben wir diese Lücke nicht.
+Die Demo speichert keine Webcam-Fotos; CelebA-Fotos zeigen wir nur im Team.
 
 \paragraph{Bekommt jeder denselben Zwilling?}
 Als Gäste nutzten wir 4.066 LFW-Personen außerhalb der Galerie; jeder der 119 Promis ist mindestens einmal der Zwilling.
@@ -29,6 +30,3 @@ Die Zwillinge sind ungleich verteilt, aber keiner ist es für alle~\autocite{rad
 \paragraph{Sehen sich die Zwillinge ähnlich?}
 Der Zwilling (das ähnlichste Foto einer anderen Testperson) teilt im Mittel der Seeds 80,3 bis 82,5\,\% der 40 CelebA-Attribute, eine zufällige Person nur 73,0\,\%.
 Etwa die Hälfte davon ist das Geschlecht: Gegenüber einer zufälligen Person desselben Geschlechts (77,2\,\%) liegt der Zwilling noch 3,1 bis 5,4 Punkte vorn, vor allem bei Pony, Haarfarbe, Wangenknochen und dem eher vom Foto abhängigen Lächeln.
-
-\paragraph{Datenschutz.}
-Die Demo speichert keine Webcam-Fotos; CelebA-Fotos zeigen wir nur im Team.
