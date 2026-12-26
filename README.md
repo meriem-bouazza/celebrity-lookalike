@@ -34,7 +34,7 @@ Without training on faces (ImageNet weights only): 12.2 %.
 - Our hypothesis is not supported: with the same settings, most differences are smaller than the spread over the 3 seeds.
 - With its own settings, ArcFace is better only with N = 20 and worse with N = 2, 5 and 10.
 - Demo check: on 589 celebrity photos that are in no gallery, the ready-made model finds the right person first for 97.1 %, our model (ArcFace, N = 20) for 59.8 %. These photos come from the same sources as the gallery, so both values are probably a bit too high for real visitors.
-- Not everyone gets the same twin: with our model the most common twin comes up for 4.6 % of 4,066 LFW faces instead of the fair 0.8 %, Gini 0.47 (random: 0.10).
+- Not everyone gets the same twin: with our model the most common twin comes up for 4.6 % of 4,066 LFW people (one photo each) instead of the fair 0.8 %, Gini 0.47 (random: 0.10).
 
 Data: [summary.csv](results/tables/summary.csv), [summary_arcface_own.csv](results/tables/summary_arcface_own.csv), [celeb_check.csv](results/tables/celeb_check.csv), [twin_counts.csv](results/tables/twin_counts.csv). More details: [docs/reproduce.md](docs/reproduce.md#results-in-detail).
 
@@ -71,12 +71,14 @@ Without our checkpoint only the ready-made face model runs. Our model's weights 
 
 ## Poster and paper
 
-- Poster (German, A1): [docs/poster/poster_A1.pdf](docs/poster/poster_A1.pdf)
-- Paper (English, 4 pages): [paper/paper.pdf](paper/paper.pdf), LaTeX source in [paper/](paper/). The link to the proceedings follows.
+Both are in German, with the title *Welchem Promi siehst du ähnlich? Gesichtserkennung mit wenigen Fotos pro Person*.
+
+- Poster (A1): [docs/poster/poster_A1.pdf](docs/poster/poster_A1.pdf)
+- Paper (4 pages): [paper/paper.pdf](paper/paper.pdf), LaTeX source in [paper/](paper/). The link to the proceedings follows.
 
 ## Status
 
-Done: the experiments, the error analysis, the demo, the paper and the poster. Open: the paper in the proceedings repository and the KI-Con. All decisions and results are in [docs/decisions.md](docs/decisions.md).
+Status: poster and paper final (Dec 2026). Done: the experiments, the error analysis, the demo, the paper and the poster. Open: the paper in the proceedings repository and the KI-Con. All decisions and results are in [docs/decisions.md](docs/decisions.md).
 
 ## Limitations
 
@@ -90,7 +92,7 @@ Done: the experiments, the error analysis, the demo, the paper and the poster. O
 
 ## Use of AI tools
 
-We used Claude (Anthropic) and Claude Code as helpers, for texts (exposé, plan, README, decision log, drafts of the paper and the poster), for the poster layout and for writing and testing code. We planned every step ourselves, reviewed and ran all code, and made the decisions about the experiments, the settings and the interpretation of the results. This section lists what AI helped with, and we update it when that changes.
+We used Claude (Anthropic) and Claude Code as helpers, for texts (exposé, plan, README, decision log, drafts of the paper and the poster, the German translation of the paper), for the poster layout and for writing and testing code. We planned every step ourselves, reviewed and ran all code, and made the decisions about the experiments, the settings and the interpretation of the results. This section lists what AI helped with, and we update it when that changes.
 
 ## License
 
