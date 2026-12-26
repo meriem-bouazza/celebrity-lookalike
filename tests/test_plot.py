@@ -70,3 +70,19 @@ def test_tuned_table_without_the_split_stops(tmp_path):
     with pytest.raises(SystemExit, match="tuned.csv"):
         main(["--summary", str(tmp_path / "summary.csv"), "--tuned", str(tmp_path / "tuned.csv"),
               "--split", "test", "--out", str(tmp_path / "x.png")])
+
+
+def test_german_labels_for_the_german_paper(tmp_path, monkeypatch):
+    write_summary(tmp_path / "summary.csv", ["ce", "arcface"], "test")
+    write_summary(tmp_path / "tuned.csv", ["arcface"], "test")
+    (tmp_path / "baseline.txt").write_text("top 1: 12.22%\ntop 5: 22.57%\n", encoding="utf-8")
+    fig = plotted_figure(monkeypatch, ["--summary", str(tmp_path / "summary.csv"), "--tuned", str(tmp_path / "tuned.csv"),
+                                       "--split", "test", "--baseline", str(tmp_path / "baseline.txt"),
+                                       "--out", str(tmp_path / "plot.pdf"), "--paper", "--german"])
+    ax = fig.axes[0]
+    assert ax.get_legend_handles_labels()[1] == [
+        "Cross-Entropy", "ArcFace", "ArcFace, eigene Einstellungen (10 Epochen, Margin 0,5)",
+        "Ohne Training (ImageNet, Testpersonen)"]
+    assert ax.get_title(loc="left") == "Top-1"
+    assert ax.get_xlabel() == "Trainingsfotos pro Person (N)"
+    assert ax.get_ylabel() == "Genauigkeit auf Testpersonen (%)"
