@@ -74,11 +74,12 @@ Without our checkpoint only the ready-made face model runs. Our model's weights 
 Both are in German, with the title *Welchem Promi siehst du ähnlich? Gesichtserkennung mit wenigen Fotos pro Person*.
 
 - Poster (A1): [docs/poster/poster_A1.pdf](docs/poster/poster_A1.pdf)
-- Paper (4 pages): [paper/paper.pdf](paper/paper.pdf), LaTeX source in [paper/](paper/). The link to the proceedings follows.
+- Paper (4 pages): [paper/paper.pdf](paper/paper.pdf), LaTeX source in [paper/](paper/).
+- Submitted to the student proceedings: https://github.com/dmu1981/AAIProceedings_WS2627/pull/3
 
 ## Status
 
-Status: poster and paper final (Dec 2026). Done: the experiments, the error analysis, the demo, the paper and the poster. Open: the paper in the proceedings repository and the KI-Con. All decisions and results are in [docs/decisions.md](docs/decisions.md).
+Status: poster and paper final (Dec 2026), paper submitted to the proceedings. Open: KI-Con (11 Jan 2027). Done: the experiments, the error analysis, the demo, the paper and the poster. All decisions and results are in [docs/decisions.md](docs/decisions.md).
 
 ## Limitations
 
