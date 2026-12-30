@@ -6,7 +6,7 @@ built-in copy when opened as a file. The fonts come with the export (docs/poster
 Needs websocket-client (pip install websocket-client) to talk to the browser (Chrome DevTools Protocol).
 
 Usage:
-    python scripts/poster/poster_pdf.py [--url http://localhost:8000/Main.dc.html] [--out docs/poster/poster_A1.pdf]
+    python scripts/poster/poster_pdf.py [--url http://localhost:8000/Main.dc.html] [--out docs/poster/Bouazza_Tsigka_Celebrity-Lookalike_Poster_A1.pdf]
 """
 import argparse
 import base64
@@ -80,7 +80,7 @@ class Browser:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--url", default="http://localhost:8000/Main.dc.html")
-    parser.add_argument("--out", type=Path, default=Path("docs/poster/poster_A1.pdf"))
+    parser.add_argument("--out", type=Path, default=Path("docs/poster/Bouazza_Tsigka_Celebrity-Lookalike_Poster_A1.pdf"))
     parser.add_argument("--browser", default=None, help="path to Edge or Chrome")
     parser.add_argument("--wait", type=float, default=8, help="seconds to let the page load")
     args = parser.parse_args()

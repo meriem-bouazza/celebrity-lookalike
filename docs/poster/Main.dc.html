@@ -63,10 +63,10 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <p class="cap">Abbildung 1: Beispielfoto [9]. MTCNN [5] findet Gesicht und 5 Punkte.</p>
 <ol style="margin: 0; padding-left: 40px; display: flex; flex-direction: column; gap: 8px">
 <li><b>Ausrichtung:</b> Augen immer an derselben Stelle, 112&nbsp;×&nbsp;112&nbsp;px.</li>
-<li><b>Embedding:</b> ResNet-18 (ImageNet [6]), feinjustiert.</li>
+<li><b>Embedding:</b> ResNet-18 [6] mit ImageNet-Gewichten, feinjustiert.</li>
 <li style="white-space: nowrap"><b>Suche:</b> Kosinus zu allen Fotos, der ähnlichste Promi gewinnt.</li>
 </ol>
-<p style="margin: 0"><b>Unser Modell:</b> ResNet-18, selbst trainiert (Experiment).<br><b>Fertiges Modell:</b> nur in der Demo als Vergleich.</p>
+<p style="margin: 0"><b>Unser Modell:</b> ResNet-18, von uns feinjustiert (Experiment).<br><b>Fertiges Modell:</b> nur in der Demo als Vergleich.</p>
 <img src="./figures/embeddings_tsne_de_crop.png" alt="t-SNE der Embeddings von 20 Testpersonen: ohne Training, Cross-Entropy und ArcFace" style="width: 100%; height: auto; display: block; filter: saturate(1.35) contrast(1.1)">
 <p class="cap">Abbildung 2: t-SNE [8], 20 Testpersonen: nach dem Training klare Gruppen.</p>
 </div>
@@ -78,7 +78,7 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <h2 class="sh">So haben wir trainiert</h2>
 <div class="sb" style="gap: 14px">
 <ol style="margin: 0; padding-left: 38px; display: flex; flex-direction: column; gap: 8px">
-<li><b>Daten:</b> CelebA [2], getrennt nach Person: 1.983 Training, 1.000 Test (9.964 Fotos).</li>
+<li><b>Daten:</b> CelebA [2], getrennt nach Person: 1.983 Trainings- und 1.000 Testpersonen (9.964 Testfotos).</li>
 <li><b>Training:</b> ResNet-18 [6] mit N&nbsp;=&nbsp;2/5/10/20 Fotos pro Person, Cross-Entropy ohne/mit Margin (ArcFace), 3 Seeds (36 Läufe).</li>
 </ol>
 <div>
@@ -152,7 +152,7 @@ a{color:#7a4a63}a:hover{color:#3e2333}
 <div class="sb" style="flex: 1; gap: 22px">
 <ul>
 <li><b>Fazit:</b> Mit wenigen Fotos hilft ArcFace nicht automatisch. Das fertige Modell mit viel mehr Daten ist weit besser.</li>
-<li><b>Bekommt jeder denselben Zwilling?</b> Nein: Häufigster bei 4,6&nbsp;% der 4.066 LFW-Personen (gleichmäßig 0,8&nbsp;%; ArcFace, N&nbsp;=&nbsp;20).</li>
+<li><b>Bekommt jeder denselben Zwilling?</b> Nein: Höchstens 4,6&nbsp;% der 4.066 LFW-Personen (gleichmäßig 0,8&nbsp;%; ArcFace, N&nbsp;=&nbsp;20).</li>
 <li><b>Gleich gut für alle?</b> Nein: Männer werden öfter richtig erkannt als Frauen.</li>
 </ul>
 <div role="img" aria-label="Top-1 bei Cross-Entropy, N = 20: Männer 71,5 %, Frauen 59,0 %." style="display: flex; flex-direction: column; gap: 10px; margin: 0">
