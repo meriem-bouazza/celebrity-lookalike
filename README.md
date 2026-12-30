@@ -73,7 +73,7 @@ Without our checkpoint only the ready-made face model runs. Our model's weights 
 
 Both are in German, with the title *Welchem Promi siehst du ähnlich? Gesichtserkennung mit wenigen Fotos pro Person*.
 
-- Poster (A1): [docs/poster/poster_A1.pdf](docs/poster/poster_A1.pdf)
+- Poster (A1): [docs/poster/Bouazza_Tsigka_Celebrity-Lookalike_Poster_A1.pdf](docs/poster/Bouazza_Tsigka_Celebrity-Lookalike_Poster_A1.pdf)
 - Paper (4 pages): [paper/paper.pdf](paper/paper.pdf), LaTeX source in [paper/](paper/). The link to the proceedings follows.
 
 ## Status
